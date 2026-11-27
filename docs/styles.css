@@ -339,7 +339,7 @@ h1, h2, h3, h4 {
     font-weight: 700;
 }
 
-/* Clean Early Access Form */
+/* Clean Early Access / Closed Testing Card */
 .waitlist-card {
     background: #FFFFFF;
     border: 1px solid var(--border-light);
@@ -347,6 +347,96 @@ h1, h2, h3, h4 {
     padding: 20px;
     max-width: 520px;
     box-shadow: var(--shadow-md);
+}
+
+.closed-test-card {
+    text-align: left;
+}
+
+.closed-test-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 12px;
+}
+
+.closed-test-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 12px;
+    border-radius: 999px;
+    background: var(--accent-emerald-light);
+    border: 1px solid var(--accent-emerald-border);
+    color: var(--accent-emerald);
+    font-size: 0.78rem;
+    font-weight: 800;
+    letter-spacing: 0.4px;
+    text-transform: uppercase;
+}
+
+.closed-test-note {
+    font-size: 0.84rem;
+    font-weight: 600;
+    color: var(--text-muted);
+}
+
+.closed-test-desc {
+    font-size: 0.95rem;
+    line-height: 1.55;
+    color: var(--text-body);
+    margin-bottom: 14px;
+}
+
+.closed-test-desc strong {
+    color: var(--text-heading);
+}
+
+.closed-test-steps {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-bottom: 16px;
+}
+
+.closed-test-steps li {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    font-size: 0.9rem;
+    line-height: 1.45;
+    color: var(--text-body);
+}
+
+.closed-test-steps li strong {
+    color: var(--text-heading);
+}
+
+.step-dot {
+    flex-shrink: 0;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: var(--accent-blue-light);
+    border: 1px solid var(--accent-blue-border);
+    color: var(--accent-blue);
+    font-size: 0.76rem;
+    font-weight: 800;
+    display: grid;
+    place-items: center;
+    margin-top: 1px;
+}
+
+.closed-test-actions {
+    display: flex;
+}
+
+.closed-test-cta {
+    width: 100%;
+    text-decoration: none;
 }
 
 .waitlist-form {

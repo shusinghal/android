@@ -207,7 +207,7 @@ fun ProfileScreen() {
                         fontSize = 11.sp,
                         lineHeight = 16.sp
                     )
-                    
+
                     if (isPhysicalStorage) {
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(

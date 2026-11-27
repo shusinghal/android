@@ -38,6 +38,7 @@ import com.memorycurator.app.feature.albums.model.Album
 import com.memorycurator.app.feature.albums.ui.AlbumsViewModel
 import com.memorycurator.app.feature.albums.ui.components.GlassAlbumCard
 import com.memorycurator.app.ui.theme.MemoryCuratorTheme
+import com.memorycurator.app.ui.components.GlassHeader
 import kotlinx.coroutines.launch
 
 @Composable
@@ -92,70 +93,75 @@ fun MapsScreen(
         )
     }
 
-    Box(modifier = Modifier.fillMaxSize()) {
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            state = state,
-            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 80.dp, bottom = 120.dp),
-            verticalArrangement = Arrangement.spacedBy(18.dp)
-        ) {
-            item {
-                Column {
-                    Text(
-                        text = "Locations",
-                        color = Color.White,
-                        fontSize = 36.sp,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(bottom = 4.dp)
-                    )
-
-                    AnimatedVisibility(
-                        visible = indexingRemaining > 0,
-                        enter = fadeIn() + expandVertically(),
-                        exit = fadeOut() + shrinkVertically()
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.padding(bottom = 12.dp)
-                        ) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(14.dp),
-                                strokeWidth = 2.dp,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                            Spacer(Modifier.width(8.dp))
-                            Text(
-                                text = "Scanning $indexingRemaining photos for location...",
-                                color = MaterialTheme.colorScheme.primary,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Medium
-                            )
-                        }
-                    }
-                }
-            }
-
-            if (locationAlbums.isEmpty() && indexingRemaining == 0) {
-                item {
-                    Text(
-                        text = "No location data found in your photos.",
-                        color = Color.LightGray,
-                        fontSize = 14.sp
-                    )
-                }
-            }
-
-            items(locationAlbums) { album ->
-                GlassAlbumCard(
-                    album = album,
-                    onClick = { onAlbumClick(album) },
-                    onBestTakesClick = {
-                        scope.launch {
-                            val photos = viewModel.getPhotosAtLocation(album)
-                            onPhotosForCuration(photos)
-                        }
-                    }
+    Scaffold(
+        topBar = {
+            val totalLocationPhotos = remember(locationAlbums) { locationAlbums.sumOf { it.photoCount } }
+            Column {
+                GlassHeader(
+                    title = "Locations",
+                    subtitle = if (indexingRemaining > 0) "Scanning $indexingRemaining photos..." else "${locationAlbums.size} locations • $totalLocationPhotos items"
                 )
+
+                AnimatedVisibility(
+                    visible = indexingRemaining > 0,
+                    enter = fadeIn() + expandVertically(),
+                    exit = fadeOut() + shrinkVertically()
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp)
+                    ) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(14.dp),
+                            strokeWidth = 2.dp,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = "Scanning $indexingRemaining photos for location...",
+                            color = MaterialTheme.colorScheme.primary,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
+                }
+            }
+        },
+        containerColor = Color.Transparent
+    ) { padding ->
+        Box(modifier = Modifier.fillMaxSize().padding(padding)) {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                state = state,
+                contentPadding = PaddingValues(top = 12.dp, bottom = 120.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                if (locationAlbums.isEmpty() && indexingRemaining == 0) {
+                    item {
+                        Box(modifier = Modifier.padding(horizontal = 20.dp)) {
+                            Text(
+                                text = "No location data found in your photos.",
+                                color = Color.LightGray,
+                                fontSize = 14.sp
+                            )
+                        }
+                    }
+                }
+
+                items(locationAlbums) { album ->
+                    Box(modifier = Modifier.padding(horizontal = 16.dp)) {
+                        GlassAlbumCard(
+                            album = album,
+                            onClick = { onAlbumClick(album) },
+                            onBestTakesClick = {
+                                scope.launch {
+                                    val photos = viewModel.getPhotosAtLocation(album)
+                                    onPhotosForCuration(photos)
+                                }
+                            }
+                        )
+                    }
+                }
             }
         }
     }

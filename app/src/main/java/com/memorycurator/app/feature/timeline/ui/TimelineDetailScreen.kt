@@ -224,44 +224,52 @@ fun TimelineDetailScreen(
             snackbarHost = { SnackbarHost(snackbarHostState) },
             topBar = {
                 val isPhysicalEnabled = remember { com.memorycurator.app.data.local.UserPreferences(context).isPhysicalStorageEnabled }
-                TopAppBar(
-                    title = {
-                        Column {
-                            Text(
-                                text = group.title,
-                                color = Color.White,
-                                fontSize = 20.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                if (isSyncing) {
-                                    CircularProgressIndicator(
-                                        modifier = Modifier.size(14.dp),
-                                        strokeWidth = 2.dp,
-                                        color = MaterialTheme.colorScheme.primary
-                                    )
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                }
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .statusBarsPadding(),
+                    color = Color.White.copy(alpha = 0.08f),
+                    shape = RoundedCornerShape(bottomStart = 20.dp, bottomEnd = 20.dp, topStart = 20.dp, topEnd = 20.dp),
+                    border = BorderStroke(width = 0.5.dp, color = Color.White.copy(alpha = 0.12f))
+                ) {
+                    TopAppBar(
+                        title = {
+                            Column {
                                 Text(
-                                    text = if (isSyncing) "Syncing metadata..." else "${activePhotos.size} photos",
-                                    color = if (isSyncing) MaterialTheme.colorScheme.primary else Color.White.copy(alpha = 0.7f),
-                                    fontSize = 12.sp
+                                    text = group.title,
+                                    color = Color.White,
+                                    fontSize = 18.sp,
+                                    fontWeight = FontWeight.Bold
                                 )
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    if (isSyncing) {
+                                        CircularProgressIndicator(
+                                            modifier = Modifier.size(12.dp),
+                                            strokeWidth = 2.dp,
+                                            color = MaterialTheme.colorScheme.primary
+                                        )
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                    }
+                                    Text(
+                                        text = if (isSyncing) "Syncing metadata..." else "${activePhotos.size} photos",
+                                        color = if (isSyncing) MaterialTheme.colorScheme.primary else Color.White.copy(alpha = 0.7f),
+                                        fontSize = 11.sp
+                                    )
+                                }
                             }
-                        }
-                    },
-                    navigationIcon = {
-                        if (isSelectionMode) {
-                            IconButton(onClick = { viewModel?.toggleSelectionMode(false) }) {
-                                Icon(imageVector = Icons.Default.Close, contentDescription = "Cancel", tint = Color.White)
+                        },
+                        navigationIcon = {
+                            if (isSelectionMode) {
+                                IconButton(onClick = { viewModel?.toggleSelectionMode(false) }) {
+                                    Icon(imageVector = Icons.Default.Close, contentDescription = "Cancel", tint = Color.White)
+                                }
+                            } else {
+                                IconButton(onClick = onBack) {
+                                    Icon(imageVector = Icons.Default.ArrowBack, contentDescription = "Back", tint = Color.White)
+                                }
                             }
-                        } else {
-                            IconButton(onClick = onBack) {
-                                Icon(imageVector = Icons.Default.ArrowBack, contentDescription = "Back", tint = Color.White)
-                            }
-                        }
-                    },
-                    actions = {
+                        },
+                        actions = {
                         if (isSelectionMode) {
                             val idsToSelectCount = if (analysisResults.isNotEmpty()) analysisResults.size else activePhotos.size
                             val isAllSelected = selectedIds.size == idsToSelectCount && idsToSelectCount > 0
@@ -384,8 +392,9 @@ fun TimelineDetailScreen(
                     },
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
                 )
-            },
-            containerColor = Color.Transparent
+            }
+        },
+        containerColor = Color.Transparent
         ) { padding ->
             AnimatedContent(
                 targetState = isAnalyzing,
@@ -409,7 +418,7 @@ fun TimelineDetailScreen(
                         modifier = Modifier
                             .fillMaxSize()
                             .padding(padding),
-                        contentPadding = PaddingValues(1.dp),
+                        contentPadding = PaddingValues(5.dp),
                         verticalArrangement = Arrangement.spacedBy(1.dp),
                         horizontalArrangement = Arrangement.spacedBy(1.dp)
                     ) {

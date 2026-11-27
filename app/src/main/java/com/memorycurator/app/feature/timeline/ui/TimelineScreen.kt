@@ -32,6 +32,7 @@ import com.memorycurator.app.feature.albums.ui.components.GlassAlbumCard
 import com.memorycurator.app.ui.preview.PreviewStockPhotos
 import com.memorycurator.app.feature.timeline.model.TimelineGroup
 import com.memorycurator.app.ui.theme.GlassTheme
+import com.memorycurator.app.ui.components.GlassHeader
 import java.text.SimpleDateFormat
 import java.util.*
 
@@ -46,15 +47,8 @@ fun TimelineScreen(
 ) {
     Scaffold(
         topBar = {
-            CenterAlignedTopAppBar(
-                title = {
-                    Text(
-                        "Timeline",
-                        color = Color.White,
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                },
+            GlassHeader(
+                title = "Timeline",
                 actions = {
                     IconButton(onClick = onRefresh) {
                         Icon(
@@ -63,10 +57,7 @@ fun TimelineScreen(
                             tint = Color.White
                         )
                     }
-                },
-                colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
-                    containerColor = Color.Transparent
-                )
+                }
             )
         },
         containerColor = Color.Transparent
@@ -88,7 +79,8 @@ fun TimelineScreen(
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
                 state = state,
-                contentPadding = PaddingValues(bottom = 120.dp)
+                contentPadding = PaddingValues(top = 12.dp, bottom = 120.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 items(groups) { group ->
                     TimelineCard(

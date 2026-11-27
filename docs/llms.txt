@@ -26,7 +26,7 @@ Instead of spending 45 minutes manually comparing burst shots from a vacation, e
 - **Developer / Company:** Shivayu Consultants
 - **Contact Email:** shu22691@gmail.com
 - **Platform:** Android (Targeting Android 15 / API 35)
-- **Status:** Coming Soon on Google Play Store
+- **Status:** Available for Closed Testing on Android (Join the footageapp Google Group at https://groups.google.com/g/footageapp for the install link)
 - **GitHub Repository:** https://github.com/shusinghal/android
 
 ## Links & Policy

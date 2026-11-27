@@ -5,8 +5,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
@@ -16,6 +14,7 @@ import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -32,6 +31,7 @@ import com.memorycurator.app.data.media.MediaPhoto
 import com.memorycurator.app.feature.albums.model.Album
 import com.memorycurator.app.feature.albums.ui.components.GlassAlbumCard
 import com.memorycurator.app.ui.theme.MemoryCuratorTheme
+import com.memorycurator.app.ui.components.GlassHeader
 import kotlinx.coroutines.launch
 
 @Composable
@@ -65,29 +65,32 @@ fun AlbumsScreenContent(
     onBestTakesClick: (Album) -> Unit,
     state: LazyListState = rememberLazyListState()
 ) {
-    Box(modifier = Modifier.fillMaxSize()) {
+    val totalPhotos = remember(albums) { albums.sumOf { it.photoCount } }
+    Scaffold(
+        topBar = {
+            GlassHeader(
+                title = "Library",
+                subtitle = "${albums.size} albums • $totalPhotos items"
+            )
+        },
+        containerColor = Color.Transparent
+    ) { padding ->
         LazyColumn(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding),
             state = state,
-            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 80.dp, bottom = 120.dp),
-            verticalArrangement = Arrangement.spacedBy(18.dp)
+            contentPadding = PaddingValues(top = 12.dp, bottom = 120.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            item {
-                Text(
-                    text = "Library",
-                    color = Color.White,
-                    fontSize = 36.sp,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(bottom = 12.dp)
-                )
-            }
-
             items(albums) { album ->
-                GlassAlbumCard(
-                    album = album,
-                    onClick = { onAlbumClick(album) },
-                    onBestTakesClick = { onBestTakesClick(album) }
-                )
+                Box(modifier = Modifier.padding(horizontal = 16.dp)) {
+                    GlassAlbumCard(
+                        album = album,
+                        onClick = { onAlbumClick(album) },
+                        onBestTakesClick = { onBestTakesClick(album) }
+                    )
+                }
             }
         }
     }
