@@ -37,6 +37,7 @@ data class CurationProgress(
 class AICurationViewModel(
     private val repository: MediaRepository,
     private val mediaIndexer: MediaIndexer,
+    private val appContext: android.content.Context,
     private val imageCurator: ImageCurator = ImageCuratorImpl()
 ) : ViewModel() {
 
@@ -174,7 +175,7 @@ class AICurationViewModel(
     fun deleteSelected() {
         val idsToDelete = _selectedIds.value.toList()
         if (idsToDelete.isNotEmpty()) {
-            deletePhotos(idsToDelete)
+            deletePhotos(idsToDelete, appContext)
             toggleSelectionMode(false)
         }
     }
@@ -198,87 +199,89 @@ class AICurationViewModel(
     fun filterBestTakes(context: Context, photos: List<MediaPhoto>) {
         viewModelScope.launch {
             _isAnalyzing.value = true
-            
-            // 1. Try to load from DB first
-            val savedEntities = withContext(Dispatchers.IO) {
-                repository.getMediaEntities(photos.map { it.id })
-            }
-            
-            // Populate current state from DB so we don't start from an empty grid
-            _analysisResults.value = savedEntities.mapNotNull { entity ->
-                val photo = allPhotosFromSession.find { it.id == entity.id }
-                if (photo != null) {
-                    CuratedResult(
-                        photo = photo.copy(dateModified = entity.dateModified),
-                        score = entity.aiScore,
-                        isBestTake = entity.isBestTake,
-                        rejectionReason = runCatching { 
-                            RejectionReason.valueOf(entity.rejectionReason ?: "NONE")
-                        }.getOrDefault(RejectionReason.NONE),
-                        clusterId = entity.clusterId,
-                        aiDescription = entity.aiDescription ?: "",
-                        mainFaceCount = entity.mainFaceCount
-                    )
-                } else null
-            }
-            
-            val needsAi = savedEntities.any { it.aiScore == -1f }
-            
-            if (!needsAi) {
-                _isAnalyzing.value = false
-                return@launch
-            }
-
-            // 2. Run AI Analysis with real-time updates
-            val isDeep = UserPreferences(context).isDeepAnalysisEnabled
-            val fullAnalysis = withContext(Dispatchers.Default) {
-                imageCurator.analyzePhotos(
-                    context = context, 
-                    photos = photos,
-                    isDeepAnalysis = isDeep,
-                    onProgress = { current, total ->
-                        _progress.value = CurationProgress(current, total, current.toFloat() / total)
-                    },
-                    onResult = { partialResult ->
-                        // Update UI immediately with the newly analyzed result
-                        val currentResults = _analysisResults.value.toMutableList()
-                        val existingIndex = currentResults.indexOfFirst { it.photo.id == partialResult.photo.id }
-                        if (existingIndex != -1) {
-                            currentResults[existingIndex] = partialResult
-                        } else {
-                            currentResults.add(partialResult)
-                        }
-                        _analysisResults.value = currentResults
-                    }
-                )
-            }
-            
-            // 3. Save to DB and EXIF
-            withContext(Dispatchers.IO) {
-                val updatedEntities = savedEntities.map { entity ->
-                    val aiResult = fullAnalysis.find { it.photo.id == entity.id }
-                    if (aiResult != null && !entity.isManuallyModified) {
-                        entity.copy(
-                            aiScore = aiResult.score,
-                            isBestTake = aiResult.isBestTake,
-                            rejectionReason = aiResult.rejectionReason.name,
-                            clusterId = aiResult.clusterId,
-                            aiDescription = aiResult.aiDescription,
-                            mainFaceCount = aiResult.mainFaceCount
-                        )
-                    } else {
-                        entity
-                    }
+            try {
+                // 1. Try to load from DB first
+                val savedEntities = withContext(Dispatchers.IO) {
+                    repository.getMediaEntities(photos.map { it.id })
                 }
-                val syncResult = repository.saveAiResults(updatedEntities)
-                handleSecurityExceptions(context, syncResult)
-                
-                // If analysis finished, we are "dirty" until manual Save
-                _isDirty.value = true
+
+                // Populate current state from DB so we don't start from an empty grid
+                _analysisResults.value = savedEntities.mapNotNull { entity ->
+                    val photo = allPhotosFromSession.find { it.id == entity.id }
+                    if (photo != null) {
+                        CuratedResult(
+                            photo = photo.copy(dateModified = entity.dateModified),
+                            score = entity.aiScore,
+                            isBestTake = entity.isBestTake,
+                            rejectionReason = runCatching {
+                                RejectionReason.valueOf(entity.rejectionReason ?: "NONE")
+                            }.getOrDefault(RejectionReason.NONE),
+                            clusterId = entity.clusterId,
+                            aiDescription = entity.aiDescription ?: "",
+                            mainFaceCount = entity.mainFaceCount
+                        )
+                    } else null
+                }
+
+                val needsAi = savedEntities.any { it.aiScore == -1f }
+
+                if (!needsAi) {
+                    return@launch // finally block resets _isAnalyzing
+                }
+
+                // 2. Run AI Analysis with real-time updates
+                val isDeep = UserPreferences(context).isDeepAnalysisEnabled
+                val fullAnalysis = withContext(Dispatchers.Default) {
+                    imageCurator.analyzePhotos(
+                        context = context,
+                        photos = photos,
+                        isDeepAnalysis = isDeep,
+                        onProgress = { current, total ->
+                            _progress.value = CurationProgress(current, total, current.toFloat() / total)
+                        },
+                        onResult = { partialResult ->
+                            // Update UI immediately with the newly analyzed result
+                            val currentResults = _analysisResults.value.toMutableList()
+                            val existingIndex = currentResults.indexOfFirst { it.photo.id == partialResult.photo.id }
+                            if (existingIndex != -1) {
+                                currentResults[existingIndex] = partialResult
+                            } else {
+                                currentResults.add(partialResult)
+                            }
+                            _analysisResults.value = currentResults
+                        }
+                    )
+                }
+
+                // 3. Save to DB and EXIF
+                withContext(Dispatchers.IO) {
+                    val updatedEntities = savedEntities.map { entity ->
+                        val aiResult = fullAnalysis.find { it.photo.id == entity.id }
+                        if (aiResult != null && !entity.isManuallyModified) {
+                            entity.copy(
+                                aiScore = aiResult.score,
+                                isBestTake = aiResult.isBestTake,
+                                rejectionReason = aiResult.rejectionReason.name,
+                                clusterId = aiResult.clusterId,
+                                aiDescription = aiResult.aiDescription,
+                                mainFaceCount = aiResult.mainFaceCount
+                            )
+                        } else {
+                            entity
+                        }
+                    }
+                    val syncResult = repository.saveAiResults(updatedEntities)
+                    handleSecurityExceptions(context, syncResult)
+
+                    // If analysis finished, we are "dirty" until manual Save
+                    _isDirty.value = true
+                }
+
+                _progress.value = null
+            } finally {
+                // Always reset — even if imageCurator or saveAiResults throws
+                _isAnalyzing.value = false
             }
-            
-            _isAnalyzing.value = false
-            _progress.value = null
         }
     }
 
@@ -399,20 +402,37 @@ class AICurationViewModel(
         viewModelScope.launch {
             val toDelete = _analysisResults.value.filter { !it.isBestTake }.map { it.photo.id }
             if (toDelete.isNotEmpty()) {
-                deletePhotos(toDelete)
+                deletePhotos(toDelete, appContext)
             }
         }
     }
 
-    fun deletePhoto(photoId: Long) {
-        deletePhotos(listOf(photoId))
+    fun deletePhoto(photoId: Long, context: Context) {
+        deletePhotos(listOf(photoId), context)
     }
 
-    fun deletePhotos(photoIds: List<Long>) {
+    fun deletePhotos(photoIds: List<Long>, context: Context) {
         viewModelScope.launch {
             if (photoIds.isNotEmpty()) {
                 _isSyncing.value = true
                 withContext(Dispatchers.IO) {
+                    // Delete from MediaStore (physical file) — requires Android 11+ batch API
+                    // or ContentResolver.delete() per URI for older versions.
+                    val urisToDelete = _analysisResults.value
+                        .filter { it.photo.id in photoIds }
+                        .map { it.photo.contentUri }
+
+                    if (urisToDelete.isNotEmpty()) {
+                        // minSdk=31 (Android 12+): createDeleteRequest is always available.
+                        // Shows system confirmation dialog; result is routed through _permissionRequest.
+                        val pendingIntent = android.provider.MediaStore.createDeleteRequest(
+                            context.contentResolver, urisToDelete
+                        )
+                        _permissionRequest.value =
+                            IntentSenderRequest.Builder(pendingIntent.intentSender).build()
+                    }
+
+                    // Also remove from local DB so the UI reflects deletion immediately
                     repository.deleteMediaFromDb(photoIds)
                 }
                 // Small delay to allow MediaStore to update its index
@@ -440,9 +460,10 @@ class AICurationViewModel(
 
 class AICurationViewModelFactory(
     private val repository: MediaRepository,
-    private val mediaIndexer: MediaIndexer
+    private val mediaIndexer: MediaIndexer,
+    private val appContext: android.content.Context
 ) : ViewModelProvider.Factory {
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
-        return AICurationViewModel(repository, mediaIndexer) as T
+        return AICurationViewModel(repository, mediaIndexer, appContext.applicationContext) as T
     }
 }

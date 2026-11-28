@@ -15,6 +15,8 @@ import com.memorycurator.app.data.local.DatabaseProvider
 import com.memorycurator.app.data.local.UserPreferences
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import java.util.Calendar
 
@@ -65,7 +67,10 @@ object MemoryNotifications {
         val database = DatabaseProvider.getDatabase(context)
         val threeDaysAgo = System.currentTimeMillis() - (3L * 24 * 60 * 60 * 1000L)
 
-        CoroutineScope(Dispatchers.IO).launch {
+        // Use a supervised, app-scoped coroutine that won't leak: tied to the
+        // application process lifetime and self-cancels on completion.
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        scope.launch {
             try {
                 val allMedia = database.mediaDao().getAllMediaSync()
                 // Condition: If AIScore on photo = null (aiScore == -1f) AND Today - photo timestamp date < 3
@@ -78,6 +83,8 @@ object MemoryNotifications {
                 }
             } catch (e: Exception) {
                 e.printStackTrace()
+            } finally {
+                scope.cancel() // Self-cancel: no leak
             }
         }
     }

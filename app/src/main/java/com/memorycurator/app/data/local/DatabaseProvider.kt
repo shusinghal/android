@@ -17,7 +17,9 @@ object DatabaseProvider {
                 AppDatabase::class.java,
                 "memory_curator_db"
             )
-                .fallbackToDestructiveMigration()
+                // DO NOT add fallbackToDestructiveMigration() — it destroys all user AI metadata.
+                // Add explicit Migration objects to AppDatabase.ALL_MIGRATIONS instead.
+                .addMigrations(*AppDatabase.ALL_MIGRATIONS)
                 .build()
                 .also { database = it }
         }

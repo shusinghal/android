@@ -129,17 +129,18 @@ interface MediaDao {
 
     @Transaction
     suspend fun insertOrIgnorePreservingAI(media: List<MediaEntity>) {
-        media.forEach { item ->
-            val existing = getMediaById(item.id)
-            if (existing == null) {
-                insertNewMedia(listOf(item))
-            } else {
-                updateSystemMetadata(
-                    item.id, item.uri, item.bucketId, item.folderName,
-                    item.dateTaken, item.dateModified, item.mimeType,
-                    item.width, item.height, item.size
-                )
-            }
+        if (media.isEmpty()) return
+        // Fetch all existing IDs in a single query — avoids N+1 SELECT per item.
+        val existingIds = getAllIds().toHashSet()
+        val toInsert = media.filter { it.id !in existingIds }
+        val toUpdate = media.filter { it.id in existingIds }
+        if (toInsert.isNotEmpty()) insertNewMedia(toInsert)
+        toUpdate.forEach { item ->
+            updateSystemMetadata(
+                item.id, item.uri, item.bucketId, item.folderName,
+                item.dateTaken, item.dateModified, item.mimeType,
+                item.width, item.height, item.size
+            )
         }
     }
 

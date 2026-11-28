@@ -59,10 +59,10 @@ fun AICurationScreen(
     repository: MediaRepository,
     mediaIndexer: MediaIndexer
 ) {
-    val viewModel: AICurationViewModel = viewModel(
-        factory = AICurationViewModelFactory(repository, mediaIndexer)
-    )
     val context = LocalContext.current
+    val viewModel: AICurationViewModel = viewModel(
+        factory = AICurationViewModelFactory(repository, mediaIndexer, context)
+    )
     
     LaunchedEffect(photos) {
         viewModel.setSessionPhotos(photos)
