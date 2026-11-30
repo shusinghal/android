@@ -6,6 +6,10 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -32,6 +36,7 @@ import com.memorycurator.app.ui.theme.MemoryCuratorTheme
 fun GlassAlbumCard(
     album: Album,
     title: String = album.folderName,
+    bestTakesCount: Int? = null,
     onClick: () -> Unit,
     onBestTakesClick: () -> Unit
 ) {
@@ -91,26 +96,45 @@ fun GlassAlbumCard(
                 }
 
                 Text(
-                    text = "${album.photoCount} items",
+                    text = "${album.photoCount} total photos",
                     color = Color.White.copy(alpha = 0.6f),
-                    fontSize = 14.sp
+                    fontSize = 13.sp
                 )
 
-                // Best Takes Button
+                // Dynamic State Badge / Action Button
+                val isAnalyzed = bestTakesCount != null
                 Box(
                     modifier = Modifier
                         .padding(top = 4.dp)
-                        .background(Color.White.copy(alpha = 0.2f), RoundedCornerShape(8.dp))
-                        .border(1.dp, Color.White.copy(alpha = 0.2f), RoundedCornerShape(8.dp))
+                        .background(
+                            if (isAnalyzed) MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)
+                            else Color.White.copy(alpha = 0.15f),
+                            RoundedCornerShape(8.dp)
+                        )
+                        .border(
+                            1.dp,
+                            if (isAnalyzed) MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)
+                            else Color.White.copy(alpha = 0.2f),
+                            RoundedCornerShape(8.dp)
+                        )
                         .clickable { onBestTakesClick() }
                         .padding(horizontal = 10.dp, vertical = 6.dp)
                 ) {
-                    Text(
-                        text = "BEST TAKES",
-                        color = Color.White,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Default.AutoAwesome,
+                            contentDescription = null,
+                            tint = if (isAnalyzed) MaterialTheme.colorScheme.primary else Color.White,
+                            modifier = Modifier.size(12.dp)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = if (isAnalyzed) "$bestTakesCount BEST TAKES" else "FIND BEST TAKES",
+                            color = if (isAnalyzed) MaterialTheme.colorScheme.primary else Color.White,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
                 }
             }
         }
@@ -124,6 +148,7 @@ fun GlassAlbumCardPreview() {
         Box(Modifier.padding(16.dp)) {
             GlassAlbumCard(
                 album = Album("Vacation", "", 42),
+                bestTakesCount = 5,
                 onClick = {},
                 onBestTakesClick = {}
             )

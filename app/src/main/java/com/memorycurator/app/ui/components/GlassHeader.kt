@@ -14,8 +14,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.memorycurator.app.ui.theme.MemoryCuratorTheme
 
 @Composable
 fun GlassHeader(
@@ -26,8 +28,8 @@ fun GlassHeader(
 ) {
     Surface(
         modifier = modifier
-            .fillMaxWidth()
-            .statusBarsPadding(),
+            .fillMaxWidth(),
+        //    .statusBarsPadding(),
         color = Color.White.copy(alpha = 0.08f), // Matches footer glass style exactly
         shape = RoundedCornerShape(28.dp),
         border = BorderStroke(width = 0.5.dp, color = Color.White.copy(alpha = 0.15f))
@@ -71,6 +73,19 @@ fun GlassHeader(
             ) {
                 actions()
             }
+        }
+    }
+}
+
+@Preview(showBackground = true, backgroundColor = 0xFF000000)
+@Composable
+fun GlassHeaderPreview() {
+    MemoryCuratorTheme {
+        Box(modifier = Modifier.padding(16.dp)) {
+            GlassHeader(
+                title = "Timeline",
+                subtitle = "Today"
+            )
         }
     }
 }

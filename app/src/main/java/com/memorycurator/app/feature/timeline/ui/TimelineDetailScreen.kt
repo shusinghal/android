@@ -42,6 +42,9 @@ import androidx.compose.material.icons.filled.Print
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Wallpaper
+import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.filled.ViewAgenda
+import com.memorycurator.app.feature.timeline.ui.components.TimelineClusterView
 import androidx.compose.material3.*
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.graphicsLayer
@@ -86,22 +89,24 @@ fun TimelineDetailScreen(
     onBack: () -> Unit,
     onBestTakesClick: (TimelineGroup) -> Unit,
     repository: MediaRepository? = null,
-    mediaIndexer: MediaIndexer? = null
+    mediaIndexer: MediaIndexer? = null,
+    initialBestTakesActive: Boolean = false
 ) {
     var selectedIndex by remember { mutableIntStateOf(-1) }
-    var isBestTakesActive by rememberSaveable { mutableStateOf(false) }
+    var isBestTakesActive by rememberSaveable { mutableStateOf(initialBestTakesActive) }
+    var isClusterView by rememberSaveable { mutableStateOf(true) }
     var viewerSourceList by remember { mutableStateOf<List<CuratedResult>>(emptyList()) }
     var showDeleteConfirmation by remember { mutableStateOf(false) }
+
+    val context = LocalContext.current
+    val navigator = LocalMediaNavigator.current
 
     val viewModel: AICurationViewModel? = if (repository != null && mediaIndexer != null) {
         viewModel(
             key = "curation_${group.title}",
-            factory = AICurationViewModelFactory(repository, mediaIndexer)
+            factory = AICurationViewModelFactory(repository, mediaIndexer, context)
         )
     } else null
-
-    val context = LocalContext.current
-    val navigator = LocalMediaNavigator.current
     val analysisResults by viewModel?.analysisResults?.collectAsState() ?: remember { mutableStateOf(emptyList()) }
     val isAnalyzing by viewModel?.isAnalyzing?.collectAsState() ?: remember { mutableStateOf(false) }
     val isSyncing by viewModel?.isSyncing?.collectAsState() ?: remember { mutableStateOf(false) }
@@ -199,6 +204,13 @@ fun TimelineDetailScreen(
         viewModel?.setSessionPhotos(group.photos)
     }
 
+    LaunchedEffect(initialBestTakesActive) {
+        if (initialBestTakesActive && group.photos.isNotEmpty()) {
+            isBestTakesActive = true
+            viewModel?.filterBestTakes(context, group.photos)
+        }
+    }
+
     LaunchedEffect(analysisResults) {
         if (analysisResults.any { it.score != -1f }) {
             isBestTakesActive = true
@@ -226,8 +238,8 @@ fun TimelineDetailScreen(
                 val isPhysicalEnabled = remember { com.memorycurator.app.data.local.UserPreferences(context).isPhysicalStorageEnabled }
                 Surface(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .statusBarsPadding(),
+                        .fillMaxWidth(),
+//                        .statusBarsPadding(),
                     color = Color.White.copy(alpha = 0.08f),
                     shape = RoundedCornerShape(bottomStart = 20.dp, bottomEnd = 20.dp, topStart = 20.dp, topEnd = 20.dp),
                     border = BorderStroke(width = 0.5.dp, color = Color.White.copy(alpha = 0.12f))
@@ -372,15 +384,44 @@ fun TimelineDetailScreen(
                             }
                         }
 
-                        if (!isSelectionMode && (!isBestTakesActive || analysisResults.isEmpty())) {
-                            TextButton(onClick = {
-                                isBestTakesActive = true
-                                viewModel?.filterBestTakes(context, group.photos)
-                            }) {
-                                Text(
-                                    text = "Best Takes",
-                                    color = Color.White
+                        if (!isSelectionMode) {
+                            IconButton(onClick = { isClusterView = !isClusterView }) {
+                                Icon(
+                                    imageVector = if (isClusterView) Icons.Default.GridView else Icons.Default.ViewAgenda,
+                                    contentDescription = if (isClusterView) "Grid View" else "Cluster View",
+                                    tint = Color.White
                                 )
+                            }
+                        }
+
+                        if (!isSelectionMode && (!isBestTakesActive || analysisResults.isEmpty() || notAnalyzed.isNotEmpty())) {
+                            Surface(
+                                onClick = {
+                                    isBestTakesActive = true
+                                    viewModel?.filterBestTakes(context, group.photos)
+                                },
+                                shape = RoundedCornerShape(12.dp),
+                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.25f),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f))
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.AutoAwesome,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(13.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text(
+                                        text = "FIND BEST TAKES",
+                                        color = MaterialTheme.colorScheme.primary,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
                             }
                         }
 
@@ -412,7 +453,18 @@ fun TimelineDetailScreen(
                         }
                     }
                 } else {
-                    LazyVerticalGrid(
+                    if (isClusterView && isBestTakesActive && analysisResults.any { it.score != -1f }) {
+                        TimelineClusterView(
+                            results = analysisResults,
+                            photos = activePhotos,
+                            modifier = Modifier.padding(padding),
+                            onPhotoClick = { clickedItem, allList ->
+                                viewerSourceList = allList
+                                selectedIndex = allList.indexOfFirst { it.photo.id == clickedItem.photo.id }.coerceAtLeast(0)
+                            }
+                        )
+                    } else {
+                        LazyVerticalGrid(
                         columns = GridCells.Fixed(3),
                         state = gridState,
                         modifier = Modifier
@@ -633,6 +685,7 @@ fun TimelineDetailScreen(
                 }
             }
         }
+    }
 
         // Full Screen Large Photo/Video Viewer (Always use Curation Mode)
         if (selectedIndex >= 0) {

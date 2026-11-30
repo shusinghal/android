@@ -36,7 +36,6 @@ import com.memorycurator.app.feature.albums.model.Album
 import com.memorycurator.app.feature.timeline.model.TimelineGroup
 import com.memorycurator.app.feature.timeline.ui.TimelineDetailScreen
 import com.memorycurator.app.feature.timeline.ui.TimelineScreen
-import com.memorycurator.app.ui.screens.AICurationScreen
 import com.memorycurator.app.ui.screens.OnboardingScreen
 import com.memorycurator.app.ui.screens.ProfileScreen
 import com.memorycurator.app.ui.gallery.GalleryViewModel
@@ -98,8 +97,7 @@ fun MainNavigation(
     var selectedTimelineGroup by remember { mutableStateOf<TimelineGroup?>(null) }
     var selectedAlbumGroup by remember { mutableStateOf<TimelineGroup?>(null) }
     var selectedMapGroup by remember { mutableStateOf<TimelineGroup?>(null) }
-    
-    var curationPhotos by remember { mutableStateOf<List<com.memorycurator.app.data.media.MediaPhoto>?>(null) }
+    var isBestTakesTriggered by remember { mutableStateOf(false) }
 
     LaunchedEffect(openTimelineFresh) {
         if (openTimelineFresh) {
@@ -107,7 +105,7 @@ fun MainNavigation(
             selectedTimelineGroup = null
             selectedAlbumGroup = null
             selectedMapGroup = null
-            curationPhotos = null
+            isBestTakesTriggered = false
         }
     }
     
@@ -139,8 +137,6 @@ fun MainNavigation(
         return
     }
 
-
-    // Call the stateless content version
     MainNavigationContent(
         selectedRoute = selectedRoute,
         onRouteSelected = { selectedRoute = it },
@@ -148,13 +144,21 @@ fun MainNavigation(
         galleryViewModel = viewModel,
         albumsViewModel = albumsViewModel,
         selectedTimelineGroup = selectedTimelineGroup,
-        onTimelineGroupSelected = { selectedTimelineGroup = it },
+        onTimelineGroupSelected = { group, isBestTakes ->
+            isBestTakesTriggered = isBestTakes
+            selectedTimelineGroup = group
+        },
         selectedAlbumGroup = selectedAlbumGroup,
-        onAlbumGroupSelected = { selectedAlbumGroup = it },
+        onAlbumGroupSelected = { group, isBestTakes ->
+            isBestTakesTriggered = isBestTakes
+            selectedAlbumGroup = group
+        },
         selectedMapGroup = selectedMapGroup,
-        onMapGroupSelected = { selectedMapGroup = it },
-        curationPhotos = curationPhotos,
-        onCurationPhotosSelected = { curationPhotos = it },
+        onMapGroupSelected = { group, isBestTakes ->
+            isBestTakesTriggered = isBestTakes
+            selectedMapGroup = group
+        },
+        isBestTakesTriggered = isBestTakesTriggered,
         mediaRepository = mediaRepository,
         mediaIndexer = mediaIndexer,
         timelineListState = timelineListState,
@@ -173,13 +177,12 @@ fun MainNavigationContent(
     galleryViewModel: GalleryViewModel?,
     albumsViewModel: AlbumsViewModel?,
     selectedTimelineGroup: TimelineGroup?,
-    onTimelineGroupSelected: (TimelineGroup?) -> Unit,
+    onTimelineGroupSelected: (TimelineGroup?, Boolean) -> Unit,
     selectedAlbumGroup: TimelineGroup?,
-    onAlbumGroupSelected: (TimelineGroup?) -> Unit,
+    onAlbumGroupSelected: (TimelineGroup?, Boolean) -> Unit,
     selectedMapGroup: TimelineGroup?,
-    onMapGroupSelected: (TimelineGroup?) -> Unit,
-    curationPhotos: List<com.memorycurator.app.data.media.MediaPhoto>?,
-    onCurationPhotosSelected: (List<com.memorycurator.app.data.media.MediaPhoto>?) -> Unit,
+    onMapGroupSelected: (TimelineGroup?, Boolean) -> Unit,
+    isBestTakesTriggered: Boolean = false,
     mediaRepository: MediaRepository?,
     mediaIndexer: MediaIndexer?,
     timelineListState: androidx.compose.foundation.lazy.LazyListState = rememberLazyListState(),
@@ -189,23 +192,20 @@ fun MainNavigationContent(
     scope: kotlinx.coroutines.CoroutineScope
 ) {
     // Handle System Back Button
-    BackHandler(enabled = curationPhotos != null || selectedTimelineGroup != null || selectedAlbumGroup != null || selectedMapGroup != null) {
-        if (curationPhotos != null) {
-            onCurationPhotosSelected(null)
-        } else if (selectedTimelineGroup != null && selectedRoute == "timeline") {
-            onTimelineGroupSelected(null)
+    BackHandler(enabled = selectedTimelineGroup != null || selectedAlbumGroup != null || selectedMapGroup != null) {
+        if (selectedTimelineGroup != null && selectedRoute == "timeline") {
+            onTimelineGroupSelected(null, false)
         } else if (selectedAlbumGroup != null && selectedRoute == "albums") {
-            onAlbumGroupSelected(null)
+            onAlbumGroupSelected(null, false)
         } else if (selectedMapGroup != null && selectedRoute == "maps") {
-            onMapGroupSelected(null)
+            onMapGroupSelected(null, false)
         }
     }
 
     Box(
         modifier = Modifier.fillMaxSize()
-    )
-        {
-            BlurBackground()
+    ) {
+        BlurBackground()
 
         Scaffold(
             containerColor = Color.Transparent,
@@ -219,8 +219,7 @@ fun MainNavigationContent(
             Box(
                 modifier = Modifier.padding(padding)
             ) {
-                when (selectedRoute)
-                {
+                when (selectedRoute) {
                     "gallery" -> {
                         if (galleryViewModel != null) {
                             GalleryScreen(
@@ -234,16 +233,17 @@ fun MainNavigationContent(
                         if (selectedTimelineGroup != null) {
                             TimelineDetailScreen(
                                 group = selectedTimelineGroup,
-                                onBack = { onTimelineGroupSelected(null) },
-                                onBestTakesClick = { onCurationPhotosSelected(it.photos) },
+                                onBack = { onTimelineGroupSelected(null, false) },
+                                onBestTakesClick = { onTimelineGroupSelected(it, true) },
                                 repository = mediaRepository,
-                                mediaIndexer = mediaIndexer
+                                mediaIndexer = mediaIndexer,
+                                initialBestTakesActive = isBestTakesTriggered
                             )
                         } else {
                             TimelineScreen(
                                 groups = timelineGroups,
-                                onGroupClick = { onTimelineGroupSelected(it) },
-                                onBestTakesClick = { onCurationPhotosSelected(it.photos) },
+                                onGroupClick = { onTimelineGroupSelected(it, false) },
+                                onBestTakesClick = { onTimelineGroupSelected(it, true) },
                                 onRefresh = { galleryViewModel?.indexMedia() },
                                 state = timelineListState
                             )
@@ -255,10 +255,11 @@ fun MainNavigationContent(
                             if (selectedAlbumGroup != null) {
                                 TimelineDetailScreen(
                                     group = selectedAlbumGroup,
-                                    onBack = { onAlbumGroupSelected(null) },
-                                    onBestTakesClick = { onCurationPhotosSelected(it.photos) },
+                                    onBack = { onAlbumGroupSelected(null, false) },
+                                    onBestTakesClick = { onAlbumGroupSelected(it, true) },
                                     repository = mediaRepository,
-                                    mediaIndexer = mediaIndexer
+                                    mediaIndexer = mediaIndexer,
+                                    initialBestTakesActive = isBestTakesTriggered
                                 )
                             } else {
                                 AlbumsScreen(
@@ -266,10 +267,13 @@ fun MainNavigationContent(
                                     onAlbumClick = { album ->
                                         scope.launch {
                                             val photos = albumsViewModel.getPhotosInAlbum(album)
-                                            onAlbumGroupSelected(TimelineGroup(album.folderName, photos))
+                                            onAlbumGroupSelected(TimelineGroup(album.folderName, photos), false)
                                         }
                                     },
-                                    onPhotosForCuration = { onCurationPhotosSelected(it) },
+                                    onPhotosForCuration = { photos ->
+                                        val albumName = "Library Album"
+                                        onAlbumGroupSelected(TimelineGroup(albumName, photos), true)
+                                    },
                                     state = albumsListState
                                 )
                             }
@@ -281,10 +285,11 @@ fun MainNavigationContent(
                             if (selectedMapGroup != null) {
                                 TimelineDetailScreen(
                                     group = selectedMapGroup,
-                                    onBack = { onMapGroupSelected(null) },
-                                    onBestTakesClick = { onCurationPhotosSelected(it.photos) },
+                                    onBack = { onMapGroupSelected(null, false) },
+                                    onBestTakesClick = { onMapGroupSelected(it, true) },
                                     repository = mediaRepository,
-                                    mediaIndexer = mediaIndexer
+                                    mediaIndexer = mediaIndexer,
+                                    initialBestTakesActive = isBestTakesTriggered
                                 )
                             } else {
                                 MapsScreen(
@@ -292,10 +297,13 @@ fun MainNavigationContent(
                                     onAlbumClick = { album ->
                                         scope.launch {
                                             val photos = albumsViewModel.getPhotosAtLocation(album)
-                                            onMapGroupSelected(TimelineGroup(album.folderName, photos))
+                                            onMapGroupSelected(TimelineGroup(album.folderName, photos), false)
                                         }
                                     },
-                                    onPhotosForCuration = { onCurationPhotosSelected(it) },
+                                    onPhotosForCuration = { photos ->
+                                        val locationName = "Location Photos"
+                                        onMapGroupSelected(TimelineGroup(locationName, photos), true)
+                                    },
                                     state = mapsListState
                                 )
                             }
@@ -307,15 +315,6 @@ fun MainNavigationContent(
                     }
                 }
             }
-        }
-
-        if (curationPhotos != null && mediaRepository != null && mediaIndexer != null) {
-            AICurationScreen(
-                photos = curationPhotos,
-                onBack = { onCurationPhotosSelected(null) },
-                repository = mediaRepository,
-                mediaIndexer = mediaIndexer
-            )
         }
     }
 }
@@ -331,13 +330,12 @@ fun MainNavigationPreview() {
             galleryViewModel = null,
             albumsViewModel = null,
             selectedTimelineGroup = null,
-            onTimelineGroupSelected = {},
+            onTimelineGroupSelected = { _, _ -> },
             selectedAlbumGroup = null,
-            onAlbumGroupSelected = {},
+            onAlbumGroupSelected = { _, _ -> },
             selectedMapGroup = null,
-            onMapGroupSelected = {},
-            curationPhotos = null,
-            onCurationPhotosSelected = {},
+            onMapGroupSelected = { _, _ -> },
+            isBestTakesTriggered = false,
             mediaRepository = null,
             mediaIndexer = null,
             scope = rememberCoroutineScope()

@@ -55,44 +55,9 @@ class MediaRepositoryImpl(
     }
 
     override suspend fun saveAiResults(entities: List<MediaEntity>): MediaRepository.SyncResult {
+        // Save to Database instantly (no physical EXIF writing during analysis)
         mediaDao.insertAll(entities)
-        
-        val userPrefs = UserPreferences(context)
-        val failedUris = mutableListOf<Uri>()
-        val securityExceptions = mutableListOf<Throwable>()
-        var successCount = 0
-        android.util.Log.d("EXIF_DEBUG", "saveAiResults: isPhysicalStorageEnabled = ${userPrefs.isPhysicalStorageEnabled}, entities count = ${entities.size}")
-        
-        if (userPrefs.isPhysicalStorageEnabled) {
-            entities.forEach { entity ->
-                if (entity.mimeType?.startsWith("video") != true) {
-                    val uri = Uri.parse(entity.uri)
-                    val res = ExifMetadataManager.writeExifMetadata(
-                        context,
-                        uri,
-                        CurationExifData(
-                            aiScore = entity.aiScore,
-                            isBestTake = entity.isBestTake,
-                            rejectionReason = entity.rejectionReason,
-                            clusterId = entity.clusterId,
-                            originalFolder = entity.originalFolderName ?: entity.folderName,
-                            aiDescription = entity.aiDescription,
-                            mainFaceCount = entity.mainFaceCount
-                        )
-                    )
-                    if (res != null) {
-                        android.util.Log.e("EXIF_DEBUG", "saveAiResults: writeExifMetadata returned throwable for $uri", res)
-                        failedUris.add(uri)
-                        securityExceptions.add(res)
-                    } else {
-                        successCount++
-                    }
-                }
-            }
-        } else {
-            android.util.Log.d("EXIF_DEBUG", "saveAiResults: Skipping EXIF write because isPhysicalStorageEnabled is false.")
-        }
-        return MediaRepository.SyncResult(successCount, failedUris, securityExceptions)
+        return MediaRepository.SyncResult(entities.size, emptyList(), emptyList())
     }
 
     override suspend fun updateBestTakeStatus(id: Long, isBest: Boolean): Throwable? {
@@ -106,67 +71,42 @@ class MediaRepositoryImpl(
             entity.rejectionReason
         }
 
-        // 1. Update Database with new score and reason, and update timestamp for recency
+        // Update Database instantly (no physical EXIF writing during swipe toggle)
         mediaDao.updateMetadata(id, isBest, newScore, newReason, System.currentTimeMillis())
-        
-        val userPrefs = UserPreferences(context)
-        android.util.Log.d("EXIF_DEBUG", "updateBestTakeStatus: isPhysicalStorageEnabled = ${userPrefs.isPhysicalStorageEnabled}, id = $id, isBest = $isBest")
-        if (userPrefs.isPhysicalStorageEnabled && entity.mimeType?.startsWith("video") != true) {
-            // 2. Write to physical file metadata
-            val res = ExifMetadataManager.writeExifMetadata(
-                context,
-                Uri.parse(entity.uri),
-                CurationExifData(
-                    aiScore = newScore,
-                    isBestTake = isBest,
-                    rejectionReason = newReason,
-                    clusterId = entity.clusterId,
-                    originalFolder = entity.originalFolderName ?: entity.folderName,
-                    aiDescription = entity.aiDescription,
-                    mainFaceCount = entity.mainFaceCount
-                )
-            )
-            if (res != null) {
-                android.util.Log.e("EXIF_DEBUG", "updateBestTakeStatus: writeExifMetadata returned throwable for ${entity.uri}", res)
-                return res
-            }
-        } else {
-            android.util.Log.d("EXIF_DEBUG", "updateBestTakeStatus: Skipping EXIF write (isPhysicalStorageEnabled=${userPrefs.isPhysicalStorageEnabled}).")
-        }
         return null
     }
 
     override suspend fun syncToExif(ids: List<Long>): MediaRepository.SyncResult {
         val entities = mediaDao.getMediaByIds(ids).filter { it.aiScore != -1f }
         val failedUris = mutableListOf<Uri>()
+        val securityExceptions = mutableListOf<Throwable>()
         var successCount = 0
         
         entities.forEach { entity ->
             if (entity.mimeType?.startsWith("video") != true) {
                 val uri = Uri.parse(entity.uri)
-                try {
-                    ExifMetadataManager.writeExifMetadata(
-                        context,
-                        uri,
-                        CurationExifData(
-                            aiScore = entity.aiScore,
-                            isBestTake = entity.isBestTake,
-                            rejectionReason = entity.rejectionReason,
-                            clusterId = entity.clusterId,
-                            originalFolder = entity.originalFolderName ?: entity.folderName,
-                            aiDescription = entity.aiDescription,
-                            mainFaceCount = entity.mainFaceCount
-                        )
+                val res = ExifMetadataManager.writeExifMetadata(
+                    context,
+                    uri,
+                    CurationExifData(
+                        aiScore = entity.aiScore,
+                        isBestTake = entity.isBestTake,
+                        rejectionReason = entity.rejectionReason,
+                        clusterId = entity.clusterId,
+                        originalFolder = entity.originalFolderName ?: entity.folderName,
+                        aiDescription = entity.aiDescription,
+                        mainFaceCount = entity.mainFaceCount
                     )
+                )
+                if (res != null) {
+                    failedUris.add(uri)
+                    securityExceptions.add(res)
+                } else {
                     successCount++
-                } catch (e: SecurityException) {
-                    failedUris.add(uri)
-                } catch (e: Exception) {
-                    failedUris.add(uri)
                 }
             }
         }
-        return MediaRepository.SyncResult(successCount, failedUris, emptyList())
+        return MediaRepository.SyncResult(successCount, failedUris, securityExceptions)
     }
 
     override suspend fun resetAiMetadata(ids: List<Long>) {

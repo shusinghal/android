@@ -172,10 +172,17 @@ fun TimelineCard(
             )
         }
 
+        val bestTakesCount = remember(group.photos) {
+            if (group.photos.any { it.aiScore != -1f }) {
+                group.photos.count { it.isBestTake }
+            } else null
+        }
+
         Box(modifier = Modifier.padding(vertical = 8.dp).weight(1f)) {
             GlassAlbumCard(
                 album = album,
                 title = dayOfWeekFormat.format(date),
+                bestTakesCount = bestTakesCount,
                 onClick = onClick,
                 onBestTakesClick = onBestTakesClick
             )

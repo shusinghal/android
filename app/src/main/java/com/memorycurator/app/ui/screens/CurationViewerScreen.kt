@@ -41,9 +41,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.ColorPainter
 import androidx.compose.ui.hapticfeedback.HapticFeedback
@@ -374,26 +377,6 @@ fun CurationViewerScreen(
                         )
                     }
                 }
-
-                // AI Description: Kept in its own layer as requested
-                if (activeItem?.aiDescription?.isNotEmpty() == true) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(bottom = 80.dp, start = 24.dp, end = 24.dp),
-                        contentAlignment = Alignment.BottomCenter
-                    ) {
-                        Text(
-                            text = activeItem.aiDescription,
-                            color = Color.White.copy(alpha = 0.7f),
-                            fontSize = 11.sp,
-                            lineHeight = 14.sp,
-                            fontWeight = FontWeight.Medium,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    }
-                }
             }
 
             // LAYER 3: 3D Cover Flow Horizontal Pager
@@ -652,14 +635,14 @@ fun CurationViewerScreen(
                 }
             }
 
-            // LAYER 5: Bottom Cluster Thumbnails Strip
+            // LAYER 5: Bottom Cluster Thumbnails Strip (Positioned ABOVE action bar)
             if (clusterMembers.size > 1 && !swipeState.isLifted && !isZoomed) {
                 Box(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth()
                         .navigationBarsPadding()
-                        .padding(bottom = 24.dp)
+                        .padding(bottom = 68.dp)
                 ) {
                     val context = LocalContext.current
                     LazyRow(
@@ -722,7 +705,6 @@ fun CurationViewerScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .statusBarsPadding()
                         .padding(horizontal = 16.dp, vertical = 8.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
@@ -820,6 +802,100 @@ fun CurationViewerScreen(
                 }
             }
 
+            // LAYER 7: Compact Lower Bottom Action Bar (Favorite, Share, Edit, Delete)
+            if (!swipeState.isLifted && !isZoomed) {
+                Surface(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(bottom = 8.dp)
+                        .navigationBarsPadding(),
+                    color = Color.Black.copy(alpha = 0.70f),
+                    shape = RoundedCornerShape(20.dp),
+                    border = androidx.compose.foundation.BorderStroke(0.5.dp, Color.White.copy(alpha = 0.20f))
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
+                            .drawWithCache {
+                                onDrawWithContent {
+                                    drawContent()
+                                    drawRect(
+                                        color = Color.White.copy(alpha = 0.08f),
+                                        blendMode = BlendMode.Overlay
+                                    )
+                                }
+                            }
+                            .padding(horizontal = 10.dp, vertical = 2.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        // 1. Favorite
+                        IconButton(
+                            onClick = { activeItem?.let { onFavorite(it) } },
+                            modifier = Modifier.size(36.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.FavoriteBorder,
+                                contentDescription = "Favorite",
+                                tint = Color.White,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+
+                        // 2. Share
+                        IconButton(
+                            onClick = { activeItem?.let { navigator.share(context, listOf(it.photo)) } },
+                            modifier = Modifier.size(36.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Share,
+                                contentDescription = "Share",
+                                tint = Color.White,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+
+                        // 3. Edit (if photo)
+                        if (activeItem?.photo?.isVideo == false) {
+                            IconButton(
+                                onClick = {
+                                    try {
+                                        activeItem?.let {
+                                            val intent = navigator.getEditIntent(context, it.photo)
+                                            editLauncher.launch(intent)
+                                        }
+                                    } catch (e: Exception) {
+                                        android.util.Log.e("CurationViewerScreen", "Failed to open editor", e)
+                                        Toast.makeText(context, "Could not open editor", Toast.LENGTH_SHORT).show()
+                                    }
+                                },
+                                modifier = Modifier.size(36.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Edit,
+                                    contentDescription = "Edit",
+                                    tint = Color.White,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                        }
+
+                        // 4. Delete
+                        IconButton(
+                            onClick = { activeItem?.let { requestTrash(it.photo.contentUri) } },
+                            modifier = Modifier.size(36.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Delete,
+                                contentDescription = "Delete",
+                                tint = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
+                }
+            }
+
             // LAYER 7: Floating Badges (Always on Top) - REMOVED TO PREVENT COLLISION
             // Score and Reason moved to Header (Layer 6)
 
@@ -878,12 +954,6 @@ fun ZoomableMediaView(
 
     Box(
         modifier = modifier
-            .pointerInput(Unit) {
-                // Unified gesture detection
-                awaitEachGesture {
-                    awaitFirstDown(requireUnconsumed = false)
-                }
-            }
             .pointerInput(Unit) {
                 detectTapGestures(
                     onDoubleTap = { tapCenter ->
