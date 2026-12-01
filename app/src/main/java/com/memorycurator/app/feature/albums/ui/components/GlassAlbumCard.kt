@@ -43,28 +43,27 @@ fun GlassAlbumCard(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(24.dp))
+            .clip(RoundedCornerShape(20.dp))
             .background(Color.Black.copy(alpha = 0.35f)) // Structure
             .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
             .drawWithCache {
                 onDrawWithContent {
                     drawContent()
-                    // This creates the "Glow" effect by overlaying white onto background colors
                     drawRect(
-                        color = Color.White.copy(alpha = 0.15f),
+                        color = Color.White.copy(alpha = 0.12f),
                         blendMode = BlendMode.Overlay
                     )
                 }
             }
             .border(
-                width = 1.dp,
+                width = 0.8.dp,
                 color = Color.White.copy(alpha = 0.15f),
-                shape = RoundedCornerShape(24.dp)
+                shape = RoundedCornerShape(20.dp)
             )
             .clickable { onClick() }
     ) {
         Row(
-            modifier = Modifier.padding(12.dp),
+            modifier = Modifier.padding(10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             AsyncImage(
@@ -74,22 +73,22 @@ fun GlassAlbumCard(
                     .build(),
                 contentDescription = null,
                 modifier = Modifier
-                    .size(100.dp)
-                    .clip(RoundedCornerShape(16.dp)),
+                    .size(80.dp)
+                    .clip(RoundedCornerShape(12.dp)),
                 contentScale = ContentScale.Crop
             )
 
             Column(
                 modifier = Modifier
                     .weight(1f)
-                    .padding(start = 16.dp, end = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+                    .padding(start = 12.dp, end = 6.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
                 if (title.isNotEmpty()) {
                     Text(
                         text = title,
                         color = Color.White,
-                        fontSize = 18.sp,
+                        fontSize = 16.sp,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1
                     )
@@ -98,41 +97,42 @@ fun GlassAlbumCard(
                 Text(
                     text = "${album.photoCount} total photos",
                     color = Color.White.copy(alpha = 0.6f),
-                    fontSize = 13.sp
+                    fontSize = 12.sp
                 )
 
-                // Dynamic State Badge / Action Button
+                // Compact Action Button (CurationViewerScreen scale)
                 val isAnalyzed = bestTakesCount != null
                 Box(
                     modifier = Modifier
                         .padding(top = 4.dp)
                         .background(
                             if (isAnalyzed) MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)
-                            else Color.White.copy(alpha = 0.15f),
+                            else Color.White.copy(alpha = 0.12f),
                             RoundedCornerShape(8.dp)
                         )
                         .border(
-                            1.dp,
+                            0.8.dp,
                             if (isAnalyzed) MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)
                             else Color.White.copy(alpha = 0.2f),
                             RoundedCornerShape(8.dp)
                         )
                         .clickable { onBestTakesClick() }
-                        .padding(horizontal = 10.dp, vertical = 6.dp)
+                        .padding(horizontal = 8.dp, vertical = 4.dp)
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
                             imageVector = Icons.Default.AutoAwesome,
                             contentDescription = null,
                             tint = if (isAnalyzed) MaterialTheme.colorScheme.primary else Color.White,
-                            modifier = Modifier.size(12.dp)
+                            modifier = Modifier.size(11.dp)
                         )
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
                             text = if (isAnalyzed) "$bestTakesCount BEST TAKES" else "FIND BEST TAKES",
                             color = if (isAnalyzed) MaterialTheme.colorScheme.primary else Color.White,
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 0.3.sp
                         )
                     }
                 }
