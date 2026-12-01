@@ -1,5 +1,6 @@
 package com.memorycurator.app.feature.timeline.ui
 
+import androidx.compose.animation.*
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -9,6 +10,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -46,7 +48,12 @@ fun TimelineScreen(
     onRefresh: () -> Unit = {},
     state: LazyListState = rememberLazyListState(),
 ) {
-    Box(modifier = Modifier.fillMaxSize()) {
+    // High-Contrast Off-White Soft Canvas
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color(0xFFF4F4F8))
+    ) {
         if (groups.isEmpty()) {
             Box(
                 modifier = Modifier.fillMaxSize(),
@@ -54,47 +61,56 @@ fun TimelineScreen(
             ) {
                 Text(
                     text = "No photos found.\nCheck permissions or add photos to your device.",
-                    color = Color.White.copy(alpha = 0.5f),
+                    color = Color(0xFF666670),
                     textAlign = TextAlign.Center
                 )
             }
         }
 
-        // Main Hyper-Compact Timeline Stream
+        // Alternating 3D Elevated White & Off-White Cards
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             state = state,
-            contentPadding = PaddingValues(top = 56.dp, bottom = 120.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            contentPadding = PaddingValues(top = 16.dp, bottom = 120.dp, start = 8.dp, end = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            items(groups) { group ->
+            itemsIndexed(groups, key = { _, group -> group.title }) { index, group ->
                 TimelineCard(
                     group = group,
+                    index = index,
                     onClick = { onGroupClick(group) },
                     onBestTakesClick = { onBestTakesClick(group) }
                 )
             }
         }
 
-        // Floating Compact Refresh Button (CurationViewer scale, top-right)
-        Surface(
-            onClick = onRefresh,
+        // Hide-on-Scroll Top Refresh Button (Appears ONLY on Invert Scroll / Scroll Up)
+        val isScrollingUp = com.memorycurator.app.ui.navigation.rememberIsScrollingUp(state)
+        AnimatedVisibility(
+            visible = isScrollingUp,
+            enter = fadeIn() + expandVertically(),
+            exit = fadeOut() + shrinkVertically(),
             modifier = Modifier
                 .align(Alignment.TopEnd)
                 .statusBarsPadding()
                 .padding(top = 8.dp, end = 16.dp)
-                .size(36.dp),
-            shape = CircleShape,
-            color = Color.White.copy(alpha = 0.12f),
-            border = BorderStroke(0.5.dp, Color.White.copy(alpha = 0.25f))
         ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(
-                    imageVector = Icons.Default.Refresh,
-                    contentDescription = "Refresh",
-                    tint = Color.White,
-                    modifier = Modifier.size(18.dp)
-                )
+            Surface(
+                onClick = onRefresh,
+                modifier = Modifier.size(36.dp),
+                shape = CircleShape,
+                color = Color.White,
+                shadowElevation = 6.dp,
+                border = BorderStroke(0.8.dp, Color(0xFFDDDDDD))
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Default.Refresh,
+                        contentDescription = "Refresh",
+                        tint = Color(0xFF2C2C2E),
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
             }
         }
     }
@@ -103,6 +119,7 @@ fun TimelineScreen(
 @Composable
 fun TimelineCard(
     group: TimelineGroup,
+    index: Int,
     onClick: () -> Unit,
     onBestTakesClick: () -> Unit
 ) {
@@ -124,170 +141,184 @@ fun TimelineCard(
         } else null
     }
 
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 12.dp),
-        verticalAlignment = Alignment.Top
+    // 3D Elevated Alternating Cards (Pure White vs Soft Off-White)
+    val cardBgColor = if (index % 2 == 0) Color.White else Color(0xFFEBEBEF)
+
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        color = cardBgColor,
+        shape = RoundedCornerShape(18.dp),
+        shadowElevation = 8.dp,
+        tonalElevation = 2.dp,
+        border = BorderStroke(0.8.dp, Color(0xFFDCDCE0))
     ) {
-        // 1. Signature Date Column (The Timeline Anchor)
-        Column(
+        Row(
             modifier = Modifier
-                .width(40.dp)
-                .padding(top = 2.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+                .fillMaxWidth()
+                .padding(12.dp),
+            verticalAlignment = Alignment.Top
         ) {
-            Text(
-                text = monthFormat.format(date).uppercase(),
-                color = Color.White.copy(alpha = 0.6f),
-                fontSize = 10.sp,
-                fontWeight = FontWeight.Bold
-            )
-            Text(
-                text = dayFormat.format(date),
-                color = Color.White,
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Black
-            )
-            Text(
-                text = yearFormat.format(date),
-                color = Color.White.copy(alpha = 0.4f),
-                fontSize = 9.sp,
-                fontWeight = FontWeight.Medium
-            )
-        }
-
-        Spacer(modifier = Modifier.width(8.dp))
-
-        // 2. Signature Timeline Line and Dot
-        Box(
-            modifier = Modifier
-                .height(115.dp)
-                .width(2.dp)
-                .background(Color.White.copy(alpha = 0.15f)),
-            contentAlignment = Alignment.TopCenter
-        ) {
-            // The Dot
-            Box(
+            // 1. Signature Date Column (High Contrast Dark Text)
+            Column(
                 modifier = Modifier
-                    .padding(top = 8.dp)
-                    .size(8.dp)
-                    .background(Color.White.copy(alpha = 0.3f), shape = CircleShape)
-                    .border(1.dp, Color.White, CircleShape)
-            )
-        }
-
-        Spacer(modifier = Modifier.width(12.dp))
-
-        // 3. Compact Borderless Content Area (No Heavy Card Box)
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .clickable { onClick() }
-        ) {
-            // Slim 1-Line Header Row
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 6.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                    .width(40.dp)
+                    .padding(top = 2.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Column {
-                    Text(
-                        text = dayOfWeekFormat.format(date),
-                        color = Color.White,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        text = "${group.photos.size} photos total",
-                        color = Color.White.copy(alpha = 0.6f),
-                        fontSize = 11.sp
-                    )
-                }
-
-                // Compact CurationViewer-scaled Action Pill
-                val isAnalyzed = bestTakesCount != null
-                Surface(
-                    onClick = onBestTakesClick,
-                    shape = RoundedCornerShape(8.dp),
-                    color = if (isAnalyzed) MaterialTheme.colorScheme.primary.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.12f),
-                    border = BorderStroke(
-                        0.8.dp,
-                        if (isAnalyzed) MaterialTheme.colorScheme.primary.copy(alpha = 0.5f) else Color.White.copy(alpha = 0.2f)
-                    )
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.AutoAwesome,
-                            contentDescription = null,
-                            tint = if (isAnalyzed) MaterialTheme.colorScheme.primary else Color.White,
-                            modifier = Modifier.size(11.dp)
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(
-                            text = if (isAnalyzed) "$bestTakesCount BEST TAKES" else "FIND BEST TAKES",
-                            color = if (isAnalyzed) MaterialTheme.colorScheme.primary else Color.White,
-                            fontSize = 9.sp,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 0.3.sp
-                        )
-                    }
-                }
+                Text(
+                    text = monthFormat.format(date).uppercase(),
+                    color = Color(0xFF555560),
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = dayFormat.format(date),
+                    color = Color(0xFF111115),
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Black
+                )
+                Text(
+                    text = yearFormat.format(date),
+                    color = Color(0xFF777782),
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.Medium
+                )
             }
 
-            // Horizontal Photo Strip (80dp height)
-            LazyRow(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                modifier = Modifier.fillMaxWidth()
+            Spacer(modifier = Modifier.width(8.dp))
+
+            // 2. Signature Timeline Line and Dot
+            Box(
+                modifier = Modifier
+                    .height(115.dp)
+                    .width(2.dp)
+                    .background(Color(0xFFCCCCCC)),
+                contentAlignment = Alignment.TopCenter
             ) {
-                items(group.photos.take(6), key = { it.id }) { photo ->
-                    val imageRequest = remember(photo.contentUri, photo.dateModified) {
-                        ImageRequest.Builder(context)
-                            .data(photo.contentUri)
-                            .setParameter("modified", photo.dateModified)
-                            .crossfade(true)
-                            .build()
+                Box(
+                    modifier = Modifier
+                        .padding(top = 8.dp)
+                        .size(8.dp)
+                        .background(Color(0xFF555560), shape = CircleShape)
+                        .border(1.dp, Color.White, CircleShape)
+                )
+            }
+
+            Spacer(modifier = Modifier.width(10.dp))
+
+            // 3. Compact Anchored Content Area
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .clickable { onClick() }
+            ) {
+                // Slim 1-Line Header Row (High Contrast Text)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 6.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column {
+                        Text(
+                            text = dayOfWeekFormat.format(date),
+                            color = Color(0xFF111115),
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = "${group.photos.size} photos total",
+                            color = Color(0xFF555560),
+                            fontSize = 11.sp
+                        )
                     }
 
-                    Box(
-                        modifier = Modifier
-                            .size(80.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .border(
-                                width = if (photo.isBestTake) 1.5.dp else 0.5.dp,
-                                color = if (photo.isBestTake) Color.White else Color.White.copy(alpha = 0.2f),
-                                shape = RoundedCornerShape(10.dp)
-                            )
-                            .clickable { onClick() }
-                    ) {
-                        AsyncImage(
-                            model = imageRequest,
-                            contentDescription = null,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxSize()
+                    // Compact Action Pill (High Contrast)
+                    val isAnalyzed = bestTakesCount != null
+                    Surface(
+                        onClick = onBestTakesClick,
+                        shape = RoundedCornerShape(8.dp),
+                        color = if (isAnalyzed) Color(0xFFE8F5E9) else Color(0xFFE6E6EB),
+                        border = BorderStroke(
+                            0.8.dp,
+                            if (isAnalyzed) Color(0xFF81C784) else Color(0xFFCCCCCC)
                         )
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.AutoAwesome,
+                                contentDescription = null,
+                                tint = if (isAnalyzed) Color(0xFF2E7D32) else Color(0xFF22222A),
+                                modifier = Modifier.size(11.dp)
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = if (isAnalyzed) "$bestTakesCount BEST TAKES" else "FIND BEST TAKES",
+                                color = if (isAnalyzed) Color(0xFF2E7D32) else Color(0xFF22222A),
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 0.3.sp
+                            )
+                        }
+                    }
+                }
 
-                        if (photo.isBestTake) {
-                            Surface(
-                                modifier = Modifier
-                                    .padding(4.dp)
-                                    .align(Alignment.TopStart),
-                                color = Color.Black.copy(alpha = 0.75f),
-                                shape = RoundedCornerShape(4.dp),
-                                border = BorderStroke(0.5.dp, Color.White.copy(alpha = 0.3f))
-                            ) {
-                                Text(
-                                    text = "✦",
-                                    color = Color.White,
-                                    fontSize = 9.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
+                // Horizontal Photo Strip (80dp height)
+                LazyRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    val displayPhotos = group.photos.take(6)
+                    items(
+                        items = displayPhotos,
+                        key = { item -> item.id }
+                    ) { photo ->
+                        val imageRequest = remember(photo.contentUri, photo.dateModified) {
+                            ImageRequest.Builder(context)
+                                .data(photo.contentUri)
+                                .setParameter("modified", photo.dateModified)
+                                .crossfade(true)
+                                .build()
+                        }
+
+                        Box(
+                            modifier = Modifier
+                                .size(80.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .border(
+                                    width = if (photo.isBestTake) 2.dp else 0.8.dp,
+                                    color = if (photo.isBestTake) Color(0xFF2E7D32) else Color(0xFFCCCCCC),
+                                    shape = RoundedCornerShape(10.dp)
                                 )
+                                .clickable { onClick() }
+                        ) {
+                            AsyncImage(
+                                model = imageRequest,
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize()
+                            )
+
+                            if (photo.isBestTake) {
+                                Surface(
+                                    modifier = Modifier
+                                        .padding(4.dp)
+                                        .align(Alignment.TopStart),
+                                    color = Color(0xFF2E7D32),
+                                    shape = RoundedCornerShape(4.dp)
+                                ) {
+                                    Text(
+                                        text = "✦",
+                                        color = Color.White,
+                                        fontSize = 9.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
+                                    )
+                                }
                             }
                         }
                     }
@@ -310,7 +341,7 @@ fun TimelineScreenPreview() {
     )
 
     GlassTheme {
-        Box(modifier = Modifier.background(Color.Black)) {
+        Box(modifier = Modifier.background(Color(0xFFF4F4F8))) {
             TimelineScreen(
                 groups = listOf(mockGroup1, mockGroup2),
                 onGroupClick = {},

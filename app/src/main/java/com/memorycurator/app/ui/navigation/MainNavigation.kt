@@ -14,6 +14,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -203,119 +204,128 @@ fun MainNavigationContent(
         }
     }
 
+    // Detect Invert Scroll (Scrolling Up)
+    val isScrollingUp = rememberIsScrollingUp(timelineListState)
+
     Box(
-        modifier = Modifier.fillMaxSize()
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color(0xFFF4F4F8))
     ) {
-        BlurBackground()
-
-        Scaffold(
-            containerColor = Color.Transparent,
-            bottomBar = {
-                AppBottomBar(
-                    selectedRoute = selectedRoute,
-                    onRouteSelected = onRouteSelected
-                )
-            }
-        ) { padding ->
-            Box(
-                modifier = Modifier.padding(padding)
-            ) {
-                when (selectedRoute) {
-                    "gallery" -> {
-                        if (galleryViewModel != null) {
-                            GalleryScreen(
-                                viewModel = galleryViewModel,
-                                state = galleryGridState
-                            )
-                        }
+        Box(
+            modifier = Modifier.fillMaxSize()
+        ) {
+            when (selectedRoute) {
+                "gallery" -> {
+                    if (galleryViewModel != null) {
+                        GalleryScreen(
+                            viewModel = galleryViewModel,
+                            state = galleryGridState
+                        )
                     }
+                }
 
-                    "timeline" -> {
-                        if (selectedTimelineGroup != null) {
+                "timeline" -> {
+                    if (selectedTimelineGroup != null) {
+                        TimelineDetailScreen(
+                            group = selectedTimelineGroup,
+                            onBack = { onTimelineGroupSelected(null, false) },
+                            onBestTakesClick = { onTimelineGroupSelected(it, true) },
+                            repository = mediaRepository,
+                            mediaIndexer = mediaIndexer,
+                            initialBestTakesActive = isBestTakesTriggered
+                        )
+                    } else {
+                        TimelineScreen(
+                            groups = timelineGroups,
+                            onGroupClick = { onTimelineGroupSelected(it, false) },
+                            onBestTakesClick = { onTimelineGroupSelected(it, true) },
+                            onRefresh = { galleryViewModel?.indexMedia() },
+                            state = timelineListState
+                        )
+                    }
+                }
+
+                "albums" -> {
+                    if (albumsViewModel != null) {
+                        if (selectedAlbumGroup != null) {
                             TimelineDetailScreen(
-                                group = selectedTimelineGroup,
-                                onBack = { onTimelineGroupSelected(null, false) },
-                                onBestTakesClick = { onTimelineGroupSelected(it, true) },
+                                group = selectedAlbumGroup,
+                                onBack = { onAlbumGroupSelected(null, false) },
+                                onBestTakesClick = { onAlbumGroupSelected(it, true) },
                                 repository = mediaRepository,
                                 mediaIndexer = mediaIndexer,
                                 initialBestTakesActive = isBestTakesTriggered
                             )
                         } else {
-                            TimelineScreen(
-                                groups = timelineGroups,
-                                onGroupClick = { onTimelineGroupSelected(it, false) },
-                                onBestTakesClick = { onTimelineGroupSelected(it, true) },
-                                onRefresh = { galleryViewModel?.indexMedia() },
-                                state = timelineListState
+                            AlbumsScreen(
+                                viewModel = albumsViewModel,
+                                onAlbumClick = { album ->
+                                    scope.launch {
+                                        val photos = albumsViewModel.getPhotosInAlbum(album)
+                                        onAlbumGroupSelected(TimelineGroup(album.folderName, photos), false)
+                                    }
+                                },
+                                onPhotosForCuration = { photos ->
+                                    val albumName = "Library Album"
+                                    onAlbumGroupSelected(TimelineGroup(albumName, photos), true)
+                                },
+                                state = albumsListState
                             )
                         }
                     }
+                }
 
-                    "albums" -> {
-                        if (albumsViewModel != null) {
-                            if (selectedAlbumGroup != null) {
-                                TimelineDetailScreen(
-                                    group = selectedAlbumGroup,
-                                    onBack = { onAlbumGroupSelected(null, false) },
-                                    onBestTakesClick = { onAlbumGroupSelected(it, true) },
-                                    repository = mediaRepository,
-                                    mediaIndexer = mediaIndexer,
-                                    initialBestTakesActive = isBestTakesTriggered
-                                )
-                            } else {
-                                AlbumsScreen(
-                                    viewModel = albumsViewModel,
-                                    onAlbumClick = { album ->
-                                        scope.launch {
-                                            val photos = albumsViewModel.getPhotosInAlbum(album)
-                                            onAlbumGroupSelected(TimelineGroup(album.folderName, photos), false)
-                                        }
-                                    },
-                                    onPhotosForCuration = { photos ->
-                                        val albumName = "Library Album"
-                                        onAlbumGroupSelected(TimelineGroup(albumName, photos), true)
-                                    },
-                                    state = albumsListState
-                                )
-                            }
+                "maps" -> {
+                    if (albumsViewModel != null) {
+                        if (selectedMapGroup != null) {
+                            TimelineDetailScreen(
+                                group = selectedMapGroup,
+                                onBack = { onMapGroupSelected(null, false) },
+                                onBestTakesClick = { onMapGroupSelected(it, true) },
+                                repository = mediaRepository,
+                                mediaIndexer = mediaIndexer,
+                                initialBestTakesActive = isBestTakesTriggered
+                            )
+                        } else {
+                            MapsScreen(
+                                viewModel = albumsViewModel,
+                                onAlbumClick = { album ->
+                                    scope.launch {
+                                        val photos = albumsViewModel.getPhotosAtLocation(album)
+                                        onMapGroupSelected(TimelineGroup(album.folderName, photos), false)
+                                    }
+                                },
+                                onPhotosForCuration = { photos ->
+                                    val locationName = "Location Photos"
+                                    onMapGroupSelected(TimelineGroup(locationName, photos), true)
+                                },
+                                state = mapsListState
+                            )
                         }
-                    }
-
-                    "maps" -> {
-                        if (albumsViewModel != null) {
-                            if (selectedMapGroup != null) {
-                                TimelineDetailScreen(
-                                    group = selectedMapGroup,
-                                    onBack = { onMapGroupSelected(null, false) },
-                                    onBestTakesClick = { onMapGroupSelected(it, true) },
-                                    repository = mediaRepository,
-                                    mediaIndexer = mediaIndexer,
-                                    initialBestTakesActive = isBestTakesTriggered
-                                )
-                            } else {
-                                MapsScreen(
-                                    viewModel = albumsViewModel,
-                                    onAlbumClick = { album ->
-                                        scope.launch {
-                                            val photos = albumsViewModel.getPhotosAtLocation(album)
-                                            onMapGroupSelected(TimelineGroup(album.folderName, photos), false)
-                                        }
-                                    },
-                                    onPhotosForCuration = { photos ->
-                                        val locationName = "Location Photos"
-                                        onMapGroupSelected(TimelineGroup(locationName, photos), true)
-                                    },
-                                    state = mapsListState
-                                )
-                            }
-                        }
-                    }
-
-                    "profile" -> {
-                        ProfileScreen()
                     }
                 }
+
+                "profile" -> {
+                    ProfileScreen()
+                }
             }
+        }
+
+        // Floating AppBottomBar pinned at Alignment.BottomCenter (Identical to CurationViewerScreen floating layer)
+        val showBottomBar = remember(selectedRoute, selectedTimelineGroup, isScrollingUp) {
+            selectedRoute != "timeline" || selectedTimelineGroup == null || isScrollingUp
+        }
+        AnimatedVisibility(
+            visible = showBottomBar,
+            enter = slideInVertically { it } + fadeIn(),
+            exit = slideOutVertically { it } + fadeOut(),
+            modifier = Modifier.align(Alignment.BottomCenter)
+        ) {
+            AppBottomBar(
+                selectedRoute = selectedRoute,
+                onRouteSelected = onRouteSelected
+            )
         }
     }
 }
@@ -342,4 +352,30 @@ fun MainNavigationPreview() {
             scope = rememberCoroutineScope()
         )
     }
+}
+
+@Composable
+fun rememberIsScrollingUp(state: androidx.compose.foundation.lazy.LazyListState): Boolean {
+    var isScrollingUp by remember { mutableStateOf(true) }
+    var previousIndex by remember { mutableIntStateOf(state.firstVisibleItemIndex) }
+    var previousScrollOffset by remember { mutableIntStateOf(state.firstVisibleItemScrollOffset) }
+
+    LaunchedEffect(state) {
+        snapshotFlow { Pair(state.firstVisibleItemIndex, state.firstVisibleItemScrollOffset) }
+            .collect { (currentIndex, currentOffset) ->
+                val delta = if (currentIndex != previousIndex) {
+                    (currentIndex - previousIndex) * 1000
+                } else {
+                    currentOffset - previousScrollOffset
+                }
+                if (delta < -10) {
+                    isScrollingUp = true
+                } else if (delta > 10) {
+                    isScrollingUp = false
+                }
+                previousIndex = currentIndex
+                previousScrollOffset = currentOffset
+            }
+    }
+    return isScrollingUp
 }
