@@ -22,6 +22,7 @@ import com.memorycurator.app.data.media.MediaPhoto
 import com.memorycurator.app.feature.albums.model.Album
 import com.memorycurator.app.feature.albums.ui.components.GlassAlbumCard
 import com.memorycurator.app.ui.components.AppScreenLayout
+import com.memorycurator.app.ui.navigation.BottomNavItem
 import com.memorycurator.app.ui.theme.MemoryCuratorTheme
 import kotlinx.coroutines.launch
 
@@ -55,7 +56,12 @@ fun AlbumsScreenContent(
     onBestTakesClick: (Album) -> Unit,
     state: LazyListState = rememberLazyListState()
 ) {
-    AppScreenLayout { topPadding ->
+    AppScreenLayout(
+        title = "Library",
+        subtitle = "${albums.size} albums available",
+        selectedRoute = BottomNavItem.Albums.route,
+        listState = state
+    ) { topPadding ->
         if (albums.isEmpty()) {
             Box(
                 modifier = Modifier.fillMaxSize(),
@@ -74,30 +80,6 @@ fun AlbumsScreenContent(
             contentPadding = PaddingValues(top = topPadding, bottom = 120.dp, start = 12.dp, end = 12.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            // Large Editorial Hero Title (33% Percentage Screen Height Padding)
-            item {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 4.dp, vertical = 8.dp)
-                ) {
-                    Text(
-                        text = "Library",
-                        color = Color(0xFF111115),
-                        fontSize = 34.sp,
-                        fontWeight = FontWeight.Black,
-                        letterSpacing = (-0.5).sp
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = "${albums.size} albums available",
-                        color = Color(0xFF666670),
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Medium
-                    )
-                }
-            }
-
             itemsIndexed(albums, key = { _, album -> album.folderName }) { index, album ->
                 GlassAlbumCard(
                     album = album,

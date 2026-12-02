@@ -38,6 +38,7 @@ import com.memorycurator.app.feature.albums.model.Album
 import com.memorycurator.app.feature.albums.ui.AlbumsViewModel
 import com.memorycurator.app.feature.albums.ui.components.GlassAlbumCard
 import com.memorycurator.app.ui.components.AppScreenLayout
+import com.memorycurator.app.ui.navigation.BottomNavItem
 import com.memorycurator.app.ui.theme.MemoryCuratorTheme
 import kotlinx.coroutines.launch
 
@@ -93,37 +94,31 @@ fun MapsScreen(
         )
     }
 
-    AppScreenLayout { topPadding ->
+    AppScreenLayout(
+        title = "Locations",
+        subtitle = if (indexingRemaining > 0) "Scanning $indexingRemaining photos..." else "${locationAlbums.size} locations mapped",
+        selectedRoute = BottomNavItem.Maps.route,
+        listState = state
+    ) { topPadding ->
+        if (locationAlbums.isEmpty() && indexingRemaining == 0) {
+            Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = "No location data found in your photos.",
+                    color = Color(0xFF666670),
+                    fontSize = 14.sp
+                )
+            }
+        }
+
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             state = state,
             contentPadding = PaddingValues(top = topPadding, bottom = 120.dp, start = 12.dp, end = 12.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            // Large Editorial Hero Title (33% Percentage Screen Height Padding)
-            item {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 4.dp, vertical = 8.dp)
-                ) {
-                    Text(
-                        text = "Locations",
-                        color = Color(0xFF111115),
-                        fontSize = 34.sp,
-                        fontWeight = FontWeight.Black,
-                        letterSpacing = (-0.5).sp
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = if (indexingRemaining > 0) "Scanning $indexingRemaining photos..." else "${locationAlbums.size} locations mapped",
-                        color = Color(0xFF666670),
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Medium
-                    )
-                }
-            }
-
             if (indexingRemaining > 0) {
                 item {
                     Surface(
@@ -148,18 +143,6 @@ fun MapsScreen(
                                 fontWeight = FontWeight.Medium
                             )
                         }
-                    }
-                }
-            }
-
-            if (locationAlbums.isEmpty() && indexingRemaining == 0) {
-                item {
-                    Box(modifier = Modifier.padding(horizontal = 8.dp)) {
-                        Text(
-                            text = "No location data found in your photos.",
-                            color = Color(0xFF666670),
-                            fontSize = 14.sp
-                        )
                     }
                 }
             }
