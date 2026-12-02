@@ -231,7 +231,11 @@ fun TimelineDetailScreen(
         }
     }
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color(0xFFF4F4F8))
+    ) {
         Scaffold(
             snackbarHost = { SnackbarHost(snackbarHostState) },
             topBar = {
@@ -239,17 +243,17 @@ fun TimelineDetailScreen(
                 Surface(
                     modifier = Modifier
                         .fillMaxWidth(),
-//                        .statusBarsPadding(),
-                    color = Color.White.copy(alpha = 0.08f),
-                    shape = RoundedCornerShape(bottomStart = 20.dp, bottomEnd = 20.dp, topStart = 20.dp, topEnd = 20.dp),
-                    border = BorderStroke(width = 0.5.dp, color = Color.White.copy(alpha = 0.12f))
+                    color = Color.White,
+                    shape = RoundedCornerShape(bottomStart = 20.dp, bottomEnd = 20.dp),
+                    shadowElevation = 4.dp,
+                    border = BorderStroke(width = 0.8.dp, color = Color(0xFFDCDCE0))
                 ) {
                     TopAppBar(
                         title = {
                             Column {
                                 Text(
                                     text = group.title,
-                                    color = Color.White,
+                                    color = Color(0xFF111115),
                                     fontSize = 18.sp,
                                     fontWeight = FontWeight.Bold
                                 )
@@ -264,7 +268,7 @@ fun TimelineDetailScreen(
                                     }
                                     Text(
                                         text = if (isSyncing) "Syncing metadata..." else "${activePhotos.size} photos",
-                                        color = if (isSyncing) MaterialTheme.colorScheme.primary else Color.White.copy(alpha = 0.7f),
+                                        color = if (isSyncing) MaterialTheme.colorScheme.primary else Color(0xFF555560),
                                         fontSize = 11.sp
                                     )
                                 }
@@ -273,11 +277,11 @@ fun TimelineDetailScreen(
                         navigationIcon = {
                             if (isSelectionMode) {
                                 IconButton(onClick = { viewModel?.toggleSelectionMode(false) }) {
-                                    Icon(imageVector = Icons.Default.Close, contentDescription = "Cancel", tint = Color.White)
+                                    Icon(imageVector = Icons.Default.Close, contentDescription = "Cancel", tint = Color(0xFF111115))
                                 }
                             } else {
                                 IconButton(onClick = onBack) {
-                                    Icon(imageVector = Icons.Default.ArrowBack, contentDescription = "Back", tint = Color.White)
+                                    Icon(imageVector = Icons.Default.ArrowBack, contentDescription = "Back", tint = Color(0xFF111115))
                                 }
                             }
                         },
@@ -289,7 +293,7 @@ fun TimelineDetailScreen(
                                 Icon(
                                     imageVector = if (isAllSelected) Icons.Default.CheckCircle else Icons.Default.RadioButtonUnchecked,
                                     contentDescription = if (isAllSelected) "Deselect All" else "Select All",
-                                    tint = Color.White
+                                    tint = Color(0xFF111115)
                                 )
                             }
                             IconButton(
@@ -302,24 +306,24 @@ fun TimelineDetailScreen(
                                 Icon(
                                     Icons.Default.Share,
                                     "Share",
-                                    tint = if (selectedIds.isNotEmpty()) Color.White else Color.White.copy(alpha = 0.4f)
+                                    tint = if (selectedIds.isNotEmpty()) Color(0xFF111115) else Color(0xFF111115).copy(alpha = 0.4f)
                                 )
                             }
                             var showMenu by remember { mutableStateOf(false) }
                             Box {
                                 IconButton(onClick = { showMenu = true }) {
-                                    Icon(Icons.Default.MoreVert, "More Options", tint = Color.White)
+                                    Icon(Icons.Default.MoreVert, "More Options", tint = Color(0xFF111115))
                                 }
                                 DropdownMenu(
                                     expanded = showMenu,
                                     onDismissRequest = { showMenu = false },
-                                    modifier = Modifier.background(Color(0xFF2C2C2E))
+                                    modifier = Modifier.background(Color.White)
                                 ) {
                                     val selectedPhotos = activePhotos.filter { it.id in selectedIds }
                                     
                                     DropdownMenuItem(
-                                        text = { Text("Favorite", color = Color.White) },
-                                        leadingIcon = { Icon(Icons.Default.FavoriteBorder, null, tint = Color.White) },
+                                        text = { Text("Favorite", color = Color(0xFF111115)) },
+                                        leadingIcon = { Icon(Icons.Default.FavoriteBorder, null, tint = Color(0xFF111115)) },
                                         onClick = {
                                             showMenu = false
                                             viewModel?.toggleFavorite(context, selectedPhotos, true)
@@ -327,8 +331,8 @@ fun TimelineDetailScreen(
                                     )
                                     if (selectedIds.size == 1) {
                                         DropdownMenuItem(
-                                            text = { Text("Edit", color = Color.White) },
-                                            leadingIcon = { Icon(Icons.Default.Edit, null, tint = Color.White) },
+                                            text = { Text("Edit", color = Color(0xFF111115)) },
+                                            leadingIcon = { Icon(Icons.Default.Edit, null, tint = Color(0xFF111115)) },
                                             onClick = {
                                                 showMenu = false
                                                 try {
@@ -344,8 +348,8 @@ fun TimelineDetailScreen(
                                             }
                                         )
                                         DropdownMenuItem(
-                                            text = { Text("Set as Wallpaper", color = Color.White) },
-                                            leadingIcon = { Icon(Icons.Default.Wallpaper, null, tint = Color.White) },
+                                            text = { Text("Set as Wallpaper", color = Color(0xFF111115)) },
+                                            leadingIcon = { Icon(Icons.Default.Wallpaper, null, tint = Color(0xFF111115)) },
                                             onClick = {
                                                 showMenu = false
                                                 val photo = selectedPhotos.firstOrNull() ?: activePhotos.firstOrNull { it.id in selectedIds }
@@ -356,14 +360,14 @@ fun TimelineDetailScreen(
                                         )
                                     }
                                     DropdownMenuItem(
-                                        text = { Text("Print", color = Color.White) },
-                                        leadingIcon = { Icon(Icons.Default.Print, null, tint = Color.White) },
+                                        text = { Text("Print", color = Color(0xFF111115)) },
+                                        leadingIcon = { Icon(Icons.Default.Print, null, tint = Color(0xFF111115)) },
                                         onClick = {
                                             showMenu = false
                                             navigator.print(context, selectedPhotos.first())
                                         }
                                     )
-                                    HorizontalDivider(color = Color.White.copy(alpha = 0.1f))
+                                    HorizontalDivider(color = Color(0xFFDCDCE0))
                                     DropdownMenuItem(
                                         text = { Text("Delete", color = MaterialTheme.colorScheme.error) },
                                         leadingIcon = { Icon(Icons.Default.Delete, null, tint = MaterialTheme.colorScheme.error) },
@@ -380,7 +384,7 @@ fun TimelineDetailScreen(
                                 isBestTakesActive = false
                                 viewModel?.resetCuration(group.photos)
                             }) {
-                                Text("Reset", color = Color.White)
+                                Text("Reset", color = Color(0xFF111115))
                             }
                         }
 
@@ -389,7 +393,7 @@ fun TimelineDetailScreen(
                                 Icon(
                                     imageVector = if (isClusterView) Icons.Default.GridView else Icons.Default.ViewAgenda,
                                     contentDescription = if (isClusterView) "Grid View" else "Cluster View",
-                                    tint = Color.White
+                                    tint = Color(0xFF111115)
                                 )
                             }
                         }
@@ -894,12 +898,21 @@ fun SectionHeaderSmall(
     action: @Composable () -> Unit = {}
 ) {
     Row(
-        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(icon, null, tint = Color.White, modifier = Modifier.size(16.dp))
-        Spacer(Modifier.width(8.dp))
-        Text(title, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+        Icon(icon, null, tint = Color(0xFF111115), modifier = Modifier.size(20.dp))
+        Spacer(Modifier.width(10.dp))
+        Text(
+            text = title,
+            color = Color(0xFF111115),
+            fontSize = 20.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = (-0.3).sp,
+            modifier = Modifier.weight(1f)
+        )
         action()
     }
 }

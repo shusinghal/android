@@ -36,6 +36,7 @@ import coil.request.ImageRequest
 import com.memorycurator.app.feature.albums.model.Album
 import com.memorycurator.app.ui.preview.PreviewStockPhotos
 import com.memorycurator.app.feature.timeline.model.TimelineGroup
+import com.memorycurator.app.ui.components.AppScreenLayout
 import com.memorycurator.app.ui.theme.GlassTheme
 import java.text.SimpleDateFormat
 import java.util.*
@@ -48,53 +49,11 @@ fun TimelineScreen(
     onRefresh: () -> Unit = {},
     state: LazyListState = rememberLazyListState(),
 ) {
-    // High-Contrast Off-White Soft Canvas
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Color(0xFFF4F4F8))
-    ) {
-        if (groups.isEmpty()) {
-            Box(
-                modifier = Modifier.fillMaxSize(),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = "No photos found.\nCheck permissions or add photos to your device.",
-                    color = Color(0xFF666670),
-                    textAlign = TextAlign.Center
-                )
-            }
-        }
+    val isScrollingUp = com.memorycurator.app.ui.navigation.rememberIsScrollingUp(state)
 
-        // Alternating 3D Elevated White & Off-White Cards
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            state = state,
-            contentPadding = PaddingValues(top = 16.dp, bottom = 120.dp, start = 8.dp, end = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            itemsIndexed(groups, key = { _, group -> group.title }) { index, group ->
-                TimelineCard(
-                    group = group,
-                    index = index,
-                    onClick = { onGroupClick(group) },
-                    onBestTakesClick = { onBestTakesClick(group) }
-                )
-            }
-        }
-
-        // Hide-on-Scroll Top Refresh Button (Appears ONLY on Invert Scroll / Scroll Up)
-        val isScrollingUp = com.memorycurator.app.ui.navigation.rememberIsScrollingUp(state)
-        AnimatedVisibility(
-            visible = isScrollingUp,
-            enter = fadeIn() + expandVertically(),
-            exit = fadeOut() + shrinkVertically(),
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                .statusBarsPadding()
-                .padding(top = 8.dp, end = 16.dp)
-        ) {
+    AppScreenLayout(
+        showFloatingActions = isScrollingUp,
+        topActions = {
             Surface(
                 onClick = onRefresh,
                 modifier = Modifier.size(36.dp),
@@ -111,6 +70,60 @@ fun TimelineScreen(
                         modifier = Modifier.size(18.dp)
                     )
                 }
+            }
+        }
+    ) { topPadding ->
+        if (groups.isEmpty()) {
+            Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = "No photos found.\nCheck permissions or add photos to your device.",
+                    color = Color(0xFF666670),
+                    textAlign = TextAlign.Center
+                )
+            }
+        }
+
+        // Main Hyper-Compact Timeline Stream with 33% Percentage Screen Height Padding
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            state = state,
+            contentPadding = PaddingValues(top = topPadding, bottom = 120.dp, start = 8.dp, end = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            // Large Editorial Hero Title
+            item {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 4.dp, vertical = 8.dp)
+                ) {
+                    Text(
+                        text = "Timeline",
+                        color = Color(0xFF111115),
+                        fontSize = 34.sp,
+                        fontWeight = FontWeight.Black,
+                        letterSpacing = (-0.5).sp
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = "${groups.sumOf { it.photos.size }} memories curated",
+                        color = Color(0xFF666670),
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                }
+            }
+
+            itemsIndexed(groups, key = { _, group -> group.title }) { index, group ->
+                TimelineCard(
+                    group = group,
+                    index = index,
+                    onClick = { onGroupClick(group) },
+                    onBestTakesClick = { onBestTakesClick(group) }
+                )
             }
         }
     }

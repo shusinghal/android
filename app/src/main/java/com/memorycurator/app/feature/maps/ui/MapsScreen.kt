@@ -13,7 +13,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -37,8 +37,8 @@ import com.memorycurator.app.data.media.MediaPhoto
 import com.memorycurator.app.feature.albums.model.Album
 import com.memorycurator.app.feature.albums.ui.AlbumsViewModel
 import com.memorycurator.app.feature.albums.ui.components.GlassAlbumCard
+import com.memorycurator.app.ui.components.AppScreenLayout
 import com.memorycurator.app.ui.theme.MemoryCuratorTheme
-import com.memorycurator.app.ui.components.GlassHeader
 import kotlinx.coroutines.launch
 
 @Composable
@@ -93,75 +93,89 @@ fun MapsScreen(
         )
     }
 
-    Scaffold(
-        topBar = {
-            val totalLocationPhotos = remember(locationAlbums) { locationAlbums.sumOf { it.photoCount } }
-            Column {
-                GlassHeader(
-                    title = "Locations",
-                    subtitle = if (indexingRemaining > 0) "Scanning $indexingRemaining photos..." else "${locationAlbums.size} locations • $totalLocationPhotos items"
-                )
-
-                AnimatedVisibility(
-                    visible = indexingRemaining > 0,
-                    enter = fadeIn() + expandVertically(),
-                    exit = fadeOut() + shrinkVertically()
+    AppScreenLayout { topPadding ->
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            state = state,
+            contentPadding = PaddingValues(top = topPadding, bottom = 120.dp, start = 12.dp, end = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            // Large Editorial Hero Title (33% Percentage Screen Height Padding)
+            item {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 4.dp, vertical = 8.dp)
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp)
-                    ) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(14.dp),
-                            strokeWidth = 2.dp,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            text = "Scanning $indexingRemaining photos for location...",
-                            color = MaterialTheme.colorScheme.primary,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium
-                        )
-                    }
+                    Text(
+                        text = "Locations",
+                        color = Color(0xFF111115),
+                        fontSize = 34.sp,
+                        fontWeight = FontWeight.Black,
+                        letterSpacing = (-0.5).sp
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = if (indexingRemaining > 0) "Scanning $indexingRemaining photos..." else "${locationAlbums.size} locations mapped",
+                        color = Color(0xFF666670),
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Medium
+                    )
                 }
             }
-        },
-        containerColor = Color.Transparent
-    ) { padding ->
-        Box(modifier = Modifier.fillMaxSize().padding(padding)) {
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                state = state,
-                contentPadding = PaddingValues(top = 12.dp, bottom = 120.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                if (locationAlbums.isEmpty() && indexingRemaining == 0) {
-                    item {
-                        Box(modifier = Modifier.padding(horizontal = 20.dp)) {
+
+            if (indexingRemaining > 0) {
+                item {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        color = Color.White,
+                        shape = RoundedCornerShape(12.dp),
+                        shadowElevation = 4.dp
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(16.dp)
+                        ) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(16.dp),
+                                strokeWidth = 2.dp
+                            )
+                            Spacer(Modifier.width(12.dp))
                             Text(
-                                text = "No location data found in your photos.",
-                                color = Color.LightGray,
-                                fontSize = 14.sp
+                                text = "Scanning $indexingRemaining photos for location...",
+                                color = Color(0xFF111115),
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Medium
                             )
                         }
                     }
                 }
+            }
 
-                items(locationAlbums) { album ->
-                    Box(modifier = Modifier.padding(horizontal = 16.dp)) {
-                        GlassAlbumCard(
-                            album = album,
-                            onClick = { onAlbumClick(album) },
-                            onBestTakesClick = {
-                                scope.launch {
-                                    val photos = viewModel.getPhotosAtLocation(album)
-                                    onPhotosForCuration(photos)
-                                }
-                            }
+            if (locationAlbums.isEmpty() && indexingRemaining == 0) {
+                item {
+                    Box(modifier = Modifier.padding(horizontal = 8.dp)) {
+                        Text(
+                            text = "No location data found in your photos.",
+                            color = Color(0xFF666670),
+                            fontSize = 14.sp
                         )
                     }
                 }
+            }
+
+            itemsIndexed(locationAlbums, key = { _, album -> album.folderName }) { index, album ->
+                GlassAlbumCard(
+                    album = album,
+                    isEven = index % 2 == 0,
+                    onClick = { onAlbumClick(album) },
+                    onBestTakesClick = {
+                        scope.launch {
+                            val photos = viewModel.getPhotosAtLocation(album)
+                            onPhotosForCuration(photos)
+                        }
+                    }
+                )
             }
         }
     }
@@ -230,12 +244,12 @@ fun LocationPermissionDialog(
     }
 }
 
-@Preview(showBackground = true, backgroundColor = 0xFF000000)
+@Preview(showBackground = true, backgroundColor = 0xFFF4F4F8)
 @Composable
 fun MapsScreenPreview() {
     MemoryCuratorTheme {
         Box(Modifier.fillMaxSize()) {
-            Text("Maps Screen Preview (requires mocked ViewModel)", color = Color.White)
+            Text("Maps Screen Preview (requires mocked ViewModel)", color = Color.Black)
         }
     }
 }

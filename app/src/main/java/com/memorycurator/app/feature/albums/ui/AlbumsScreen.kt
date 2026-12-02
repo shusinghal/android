@@ -5,33 +5,24 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material.icons.filled.Restore
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.tooling.preview.Preview
-import coil.compose.AsyncImage
 import com.memorycurator.app.data.media.MediaPhoto
 import com.memorycurator.app.feature.albums.model.Album
 import com.memorycurator.app.feature.albums.ui.components.GlassAlbumCard
+import com.memorycurator.app.ui.components.AppScreenLayout
 import com.memorycurator.app.ui.theme.MemoryCuratorTheme
-import com.memorycurator.app.ui.components.GlassHeader
 import kotlinx.coroutines.launch
 
 @Composable
@@ -57,7 +48,6 @@ fun AlbumsScreen(
     )
 }
 
-
 @Composable
 fun AlbumsScreenContent(
     albums: List<Album>,
@@ -65,51 +55,62 @@ fun AlbumsScreenContent(
     onBestTakesClick: (Album) -> Unit,
     state: LazyListState = rememberLazyListState()
 ) {
-    val totalPhotos = remember(albums) { albums.sumOf { it.photoCount } }
-    Scaffold(
-        topBar = {
-            GlassHeader(
-                title = "Library",
-                subtitle = "${albums.size} albums • $totalPhotos items"
-            )
-        },
-        containerColor = Color.Transparent
-    ) { padding ->
+    AppScreenLayout { topPadding ->
+        if (albums.isEmpty()) {
+            Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = "No albums found.",
+                    color = Color(0xFF666670)
+                )
+            }
+        }
+
         LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding),
+            modifier = Modifier.fillMaxSize(),
             state = state,
-            contentPadding = PaddingValues(top = 12.dp, bottom = 120.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            contentPadding = PaddingValues(top = topPadding, bottom = 120.dp, start = 12.dp, end = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            items(albums) { album ->
-                Box(modifier = Modifier.padding(horizontal = 16.dp)) {
-                    GlassAlbumCard(
-                        album = album,
-                        onClick = { onAlbumClick(album) },
-                        onBestTakesClick = { onBestTakesClick(album) }
+            // Large Editorial Hero Title (33% Percentage Screen Height Padding)
+            item {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 4.dp, vertical = 8.dp)
+                ) {
+                    Text(
+                        text = "Library",
+                        color = Color(0xFF111115),
+                        fontSize = 34.sp,
+                        fontWeight = FontWeight.Black,
+                        letterSpacing = (-0.5).sp
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = "${albums.size} albums available",
+                        color = Color(0xFF666670),
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Medium
                     )
                 }
+            }
+
+            itemsIndexed(albums, key = { _, album -> album.folderName }) { index, album ->
+                GlassAlbumCard(
+                    album = album,
+                    isEven = index % 2 == 0,
+                    onClick = { onAlbumClick(album) },
+                    onBestTakesClick = { onBestTakesClick(album) }
+                )
             }
         }
     }
 }
 
-@Composable
-fun TabItem(text: String, isSelected: Boolean, onClick: () -> Unit) {
-    Box(
-        modifier = Modifier
-            .clip(RoundedCornerShape(16.dp))
-            .background(if (isSelected) Color.White.copy(alpha = 0.2f) else Color.Transparent)
-            .clickable { onClick() }
-            .padding(horizontal = 12.dp, vertical = 6.dp)
-    ) {
-        Text(text = text, color = if (isSelected) Color.White else Color.Gray, fontSize = 12.sp)
-    }
-}
-
-@Preview(showBackground = true, backgroundColor = 0xFF000000)
+@Preview(showBackground = true, backgroundColor = 0xFFF4F4F8)
 @Composable
 fun AlbumsScreenPreview() {
     val mockAlbums = listOf(
@@ -119,26 +120,10 @@ fun AlbumsScreenPreview() {
     )
 
     MemoryCuratorTheme {
-        Box(modifier = Modifier.background(Color.Black)) {
-            AlbumsScreenContent(
-                albums = mockAlbums,
-                onAlbumClick = {},
-                onBestTakesClick = {}
-            )
-        }
-    }
-}
-
-@Preview
-@Composable
-fun TabItemPreview() {
-    MemoryCuratorTheme {
-        Row(
-            modifier = Modifier.padding(16.dp).background(Color.Black),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            TabItem(text = "Selected", isSelected = true, onClick = {})
-            TabItem(text = "Not Selected", isSelected = false, onClick = {})
-        }
+        AlbumsScreenContent(
+            albums = mockAlbums,
+            onAlbumClick = {},
+            onBestTakesClick = {}
+        )
     }
 }

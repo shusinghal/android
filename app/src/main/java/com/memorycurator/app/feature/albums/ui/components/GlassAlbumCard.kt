@@ -1,6 +1,7 @@
 package com.memorycurator.app.feature.albums.ui.components
 
 import android.net.Uri
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -9,18 +10,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -37,33 +33,24 @@ fun GlassAlbumCard(
     album: Album,
     title: String = album.folderName,
     bestTakesCount: Int? = null,
+    isEven: Boolean = true,
     onClick: () -> Unit,
     onBestTakesClick: () -> Unit
 ) {
-    Box(
+    val cardBgColor = if (isEven) Color.White else Color(0xFFEBEBEF)
+
+    Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
-            .background(Color.Black.copy(alpha = 0.35f)) // Structure
-            .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
-            .drawWithCache {
-                onDrawWithContent {
-                    drawContent()
-                    drawRect(
-                        color = Color.White.copy(alpha = 0.12f),
-                        blendMode = BlendMode.Overlay
-                    )
-                }
-            }
-            .border(
-                width = 0.8.dp,
-                color = Color.White.copy(alpha = 0.15f),
-                shape = RoundedCornerShape(20.dp)
-            )
-            .clickable { onClick() }
+            .clickable { onClick() },
+        color = cardBgColor,
+        shape = RoundedCornerShape(18.dp),
+        shadowElevation = 8.dp,
+        tonalElevation = 2.dp,
+        border = BorderStroke(0.8.dp, Color(0xFFDCDCE0))
     ) {
         Row(
-            modifier = Modifier.padding(10.dp),
+            modifier = Modifier.padding(12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             AsyncImage(
@@ -87,7 +74,7 @@ fun GlassAlbumCard(
                 if (title.isNotEmpty()) {
                     Text(
                         text = title,
-                        color = Color.White,
+                        color = Color(0xFF111115),
                         fontSize = 16.sp,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1
@@ -96,40 +83,35 @@ fun GlassAlbumCard(
 
                 Text(
                     text = "${album.photoCount} total photos",
-                    color = Color.White.copy(alpha = 0.6f),
+                    color = Color(0xFF555560),
                     fontSize = 12.sp
                 )
 
-                // Compact Action Button (CurationViewerScreen scale)
+                // Compact Action Pill
                 val isAnalyzed = bestTakesCount != null
-                Box(
-                    modifier = Modifier
-                        .padding(top = 4.dp)
-                        .background(
-                            if (isAnalyzed) MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)
-                            else Color.White.copy(alpha = 0.12f),
-                            RoundedCornerShape(8.dp)
-                        )
-                        .border(
-                            0.8.dp,
-                            if (isAnalyzed) MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)
-                            else Color.White.copy(alpha = 0.2f),
-                            RoundedCornerShape(8.dp)
-                        )
-                        .clickable { onBestTakesClick() }
-                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                Surface(
+                    onClick = onBestTakesClick,
+                    shape = RoundedCornerShape(8.dp),
+                    color = if (isAnalyzed) Color(0xFFE8F5E9) else Color(0xFFE6E6EB),
+                    border = BorderStroke(
+                        0.8.dp,
+                        if (isAnalyzed) Color(0xFF81C784) else Color(0xFFCCCCCC)
+                    )
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                         Icon(
                             imageVector = Icons.Default.AutoAwesome,
                             contentDescription = null,
-                            tint = if (isAnalyzed) MaterialTheme.colorScheme.primary else Color.White,
+                            tint = if (isAnalyzed) Color(0xFF2E7D32) else Color(0xFF22222A),
                             modifier = Modifier.size(11.dp)
                         )
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
                             text = if (isAnalyzed) "$bestTakesCount BEST TAKES" else "FIND BEST TAKES",
-                            color = if (isAnalyzed) MaterialTheme.colorScheme.primary else Color.White,
+                            color = if (isAnalyzed) Color(0xFF2E7D32) else Color(0xFF22222A),
                             fontSize = 9.sp,
                             fontWeight = FontWeight.Bold,
                             letterSpacing = 0.3.sp
@@ -141,7 +123,7 @@ fun GlassAlbumCard(
     }
 }
 
-@Preview(showBackground = true, backgroundColor = 0xFF000000)
+@Preview(showBackground = true, backgroundColor = 0xFFFFFFFF)
 @Composable
 fun GlassAlbumCardPreview() {
     MemoryCuratorTheme {
