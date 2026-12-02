@@ -57,7 +57,12 @@ fun TimelineScreen(
         onRouteSelected = onRouteSelected,
         listState = state,
         topActions = {
-            IconButton(onClick = onRefresh) {
+            IconButton(onClick = onRefresh,
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(Color.White.copy(alpha = 0.68f))
+                    .border(0.8.dp, Color.Black.copy(alpha = 0.08f), CircleShape)) {
                 Icon(
                     imageVector = Icons.Default.Refresh,
                     contentDescription = "Refresh",

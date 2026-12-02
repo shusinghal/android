@@ -24,6 +24,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
@@ -37,7 +38,8 @@ fun TimelineClusterView(
     photos: List<MediaPhoto>,
     onPhotoClick: (CuratedResult, List<CuratedResult>) -> Unit,
     modifier: Modifier = Modifier,
-    state: LazyListState = rememberLazyListState()
+    state: LazyListState = rememberLazyListState(),
+    topPadding: Dp = 220.dp
 ) {
     // Reactive filtering of analyzed results
     val analyzedResults = remember(results) {
@@ -73,7 +75,7 @@ fun TimelineClusterView(
     LazyColumn(
         modifier = modifier.fillMaxSize(),
         state = state,
-        contentPadding = PaddingValues(top = 12.dp, bottom = 120.dp, start = 6.dp, end = 6.dp),
+        contentPadding = PaddingValues(top = topPadding, bottom = 120.dp, start = 8.dp, end = 8.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         itemsIndexed(clusters, key = { _, cluster -> cluster.id }) { _, cluster ->
@@ -99,28 +101,18 @@ private fun ClusterGlassCard(
     cluster: ClusterGroup,
     onPhotoClick: (CuratedResult) -> Unit
 ) {
-    // Opaque white frosted glass backdrop (28% opacity) to prevent background interference without looking black
+    // 3D Elevated White / Off-White Card matching master design
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        color = Color.White.copy(alpha = 0.28f), // Opaque white frosted glass
+        color = Color.White,
         shape = RoundedCornerShape(18.dp),
-        shadowElevation = 10.dp,
-        tonalElevation = 4.dp,
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.50f))
+        shadowElevation = 8.dp,
+        tonalElevation = 2.dp,
+        border = BorderStroke(0.8.dp, Color(0xFFDCDCE0))
     ) {
         Box(
             modifier = Modifier
-                .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
-                .drawWithCache {
-                    onDrawWithContent {
-                        drawContent()
-                        drawRect(
-                            color = Color.White.copy(alpha = 0.15f),
-                            blendMode = BlendMode.Overlay
-                        )
-                    }
-                }
-                .padding(8.dp)
+                .padding(10.dp)
         ) {
             PassportCollageContent(
                 bestTake = cluster.bestTake,
@@ -141,14 +133,14 @@ private fun PassportCollageContent(
     val chunkedRows = remember(allPhotos) { allPhotos.chunked(3) }
 
     Column(
-        verticalArrangement = Arrangement.spacedBy(4.dp)
+        verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         chunkedRows.forEach { rowPhotos ->
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(115.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 rowPhotos.forEach { photoResult ->
                     ClusterPhotoItem(
@@ -185,32 +177,15 @@ private fun ClusterPhotoItem(
     }
 
     val scoreInt = if (result.score != -1f) (result.score * 100).toInt() else -1
-    val bestTakeGreen = Color(0xFF00E676) // Vivid green accent for Best Take score
+    val bestTakeGreen = Color(0xFF2E7D32)
 
     Box(
         modifier = modifier
-            .then(
-                if (isBestTake) {
-                    Modifier.graphicsLayer {
-                        shadowElevation = 12f // 3D Floating Shadow on Best Take
-                        shape = RoundedCornerShape(10.dp)
-                        clip = false
-                    }
-                } else Modifier
-            )
             .clip(RoundedCornerShape(10.dp))
-            // 1st Outer Reflection Ring (All 4 Sides)
             .border(
                 width = if (isBestTake) 1.5.dp else 0.8.dp,
-                color = if (isBestTake) Color.White.copy(alpha = 0.95f) else Color.White.copy(alpha = 0.45f),
+                color = if (isBestTake) bestTakeGreen else Color(0xFFCCCCCC),
                 shape = RoundedCornerShape(10.dp)
-            )
-            // 2nd Inner Ambient Glow Ring (All 4 Sides)
-            .padding(1.dp)
-            .border(
-                width = if (isBestTake) 1.dp else 0.5.dp,
-                color = if (isBestTake) Color.White.copy(alpha = 0.6f) else Color.White.copy(alpha = 0.25f),
-                shape = RoundedCornerShape(9.dp)
             )
             .clickable { onClick() }
     ) {
@@ -225,21 +200,20 @@ private fun ClusterPhotoItem(
         if (scoreInt != -1 || isBestTake) {
             Surface(
                 modifier = Modifier
-                    .padding(5.dp)
+                    .padding(4.dp)
                     .align(Alignment.TopStart),
-                color = Color.Black.copy(alpha = 0.85f), // High contrast dark badge background
-                shape = RoundedCornerShape(5.dp),
-                border = BorderStroke(0.8.dp, if (isBestTake) bestTakeGreen else Color.White.copy(alpha = 0.35f))
+                color = Color.Black.copy(alpha = 0.75f),
+                shape = RoundedCornerShape(4.dp)
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp),
+                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     if (isBestTake) {
                         Text(
                             text = "✦ ",
                             color = bestTakeGreen,
-                            fontSize = 10.sp,
+                            fontSize = 9.sp,
                             fontWeight = FontWeight.Bold
                         )
                     }
@@ -247,7 +221,7 @@ private fun ClusterPhotoItem(
                         Text(
                             text = "$scoreInt",
                             color = if (isBestTake) bestTakeGreen else Color.White,
-                            fontSize = 10.sp,
+                            fontSize = 9.sp,
                             fontWeight = FontWeight.Bold
                         )
                     }

@@ -16,11 +16,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.itemsIndexed
-import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -81,6 +78,9 @@ import com.memorycurator.app.ui.screens.AnalysisProgressView
 import com.memorycurator.app.ui.screens.CurationViewerScreen
 import com.memorycurator.app.ui.theme.MemoryCuratorTheme
 import com.memorycurator.app.ui.navigation.LocalMediaNavigator
+import com.memorycurator.app.ui.components.AppScreenLayout
+import com.memorycurator.app.ui.components.App3DCard
+import com.memorycurator.app.ui.navigation.BottomNavItem
 
 @OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
 @Composable
@@ -180,7 +180,7 @@ fun TimelineDetailScreen(
         }
     }
 
-    val gridState = rememberLazyGridState()
+    val listState = rememberLazyListState()
 
     val deleteLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartIntentSenderForResult()
@@ -219,7 +219,7 @@ fun TimelineDetailScreen(
 
     LaunchedEffect(isAnalyzing) {
         if (!isAnalyzing && isBestTakesActive && analysisResults.isNotEmpty()) {
-            gridState.scrollToItem(0)
+            listState.scrollToItem(0)
         }
     }
 
@@ -231,216 +231,118 @@ fun TimelineDetailScreen(
         }
     }
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Color(0xFFF4F4F8))
-    ) {
-        Scaffold(
-            snackbarHost = { SnackbarHost(snackbarHostState) },
-            topBar = {
-                val isPhysicalEnabled = remember { com.memorycurator.app.data.local.UserPreferences(context).isPhysicalStorageEnabled }
-                Surface(
-                    modifier = Modifier
-                        .fillMaxWidth(),
-                    color = Color.White,
-                    shape = RoundedCornerShape(bottomStart = 20.dp, bottomEnd = 20.dp),
-                    shadowElevation = 4.dp,
-                    border = BorderStroke(width = 0.8.dp, color = Color(0xFFDCDCE0))
-                ) {
-                    TopAppBar(
-                        title = {
-                            Column {
-                                Text(
-                                    text = group.title,
-                                    color = Color(0xFF111115),
-                                    fontSize = 18.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    if (isSyncing) {
-                                        CircularProgressIndicator(
-                                            modifier = Modifier.size(12.dp),
-                                            strokeWidth = 2.dp,
-                                            color = MaterialTheme.colorScheme.primary
-                                        )
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                    }
-                                    Text(
-                                        text = if (isSyncing) "Syncing metadata..." else "${activePhotos.size} photos",
-                                        color = if (isSyncing) MaterialTheme.colorScheme.primary else Color(0xFF555560),
-                                        fontSize = 11.sp
-                                    )
-                                }
-                            }
-                        },
-                        navigationIcon = {
-                            if (isSelectionMode) {
-                                IconButton(onClick = { viewModel?.toggleSelectionMode(false) }) {
-                                    Icon(imageVector = Icons.Default.Close, contentDescription = "Cancel", tint = Color(0xFF111115))
-                                }
-                            } else {
-                                IconButton(onClick = onBack) {
-                                    Icon(imageVector = Icons.Default.ArrowBack, contentDescription = "Back", tint = Color(0xFF111115))
-                                }
-                            }
-                        },
-                        actions = {
-                        if (isSelectionMode) {
-                            val idsToSelectCount = if (analysisResults.isNotEmpty()) analysisResults.size else activePhotos.size
-                            val isAllSelected = selectedIds.size == idsToSelectCount && idsToSelectCount > 0
-                            IconButton(onClick = { viewModel?.selectAll() }) {
-                                Icon(
-                                    imageVector = if (isAllSelected) Icons.Default.CheckCircle else Icons.Default.RadioButtonUnchecked,
-                                    contentDescription = if (isAllSelected) "Deselect All" else "Select All",
-                                    tint = Color(0xFF111115)
-                                )
-                            }
-                            IconButton(
-                                onClick = {
-                                    val photos = activePhotos.filter { it.id in selectedIds }
-                                    navigator.share(context, photos)
-                                },
-                                enabled = selectedIds.isNotEmpty()
-                            ) {
-                                Icon(
-                                    Icons.Default.Share,
-                                    "Share",
-                                    tint = if (selectedIds.isNotEmpty()) Color(0xFF111115) else Color(0xFF111115).copy(alpha = 0.4f)
-                                )
-                            }
-                            var showMenu by remember { mutableStateOf(false) }
-                            Box {
-                                IconButton(onClick = { showMenu = true }) {
-                                    Icon(Icons.Default.MoreVert, "More Options", tint = Color(0xFF111115))
-                                }
-                                DropdownMenu(
-                                    expanded = showMenu,
-                                    onDismissRequest = { showMenu = false },
-                                    modifier = Modifier.background(Color.White)
-                                ) {
-                                    val selectedPhotos = activePhotos.filter { it.id in selectedIds }
-                                    
-                                    DropdownMenuItem(
-                                        text = { Text("Favorite", color = Color(0xFF111115)) },
-                                        leadingIcon = { Icon(Icons.Default.FavoriteBorder, null, tint = Color(0xFF111115)) },
-                                        onClick = {
-                                            showMenu = false
-                                            viewModel?.toggleFavorite(context, selectedPhotos, true)
-                                        }
-                                    )
-                                    if (selectedIds.size == 1) {
-                                        DropdownMenuItem(
-                                            text = { Text("Edit", color = Color(0xFF111115)) },
-                                            leadingIcon = { Icon(Icons.Default.Edit, null, tint = Color(0xFF111115)) },
-                                            onClick = {
-                                                showMenu = false
-                                                try {
-                                                    val photo = selectedPhotos.firstOrNull() ?: activePhotos.firstOrNull { it.id in selectedIds }
-                                                    if (photo != null) {
-                                                        val intent = navigator.getEditIntent(context, photo)
-                                                        editLauncher.launch(intent)
-                                                    }
-                                                } catch (e: Exception) {
-                                                    android.util.Log.e("TimelineDetailScreen", "Failed to open editor", e)
-                                                    Toast.makeText(context, "Could not open editor", Toast.LENGTH_SHORT).show()
-                                                }
-                                            }
-                                        )
-                                        DropdownMenuItem(
-                                            text = { Text("Set as Wallpaper", color = Color(0xFF111115)) },
-                                            leadingIcon = { Icon(Icons.Default.Wallpaper, null, tint = Color(0xFF111115)) },
-                                            onClick = {
-                                                showMenu = false
-                                                val photo = selectedPhotos.firstOrNull() ?: activePhotos.firstOrNull { it.id in selectedIds }
-                                                if (photo != null) {
-                                                    navigator.setAsWallpaper(context, photo)
-                                                }
-                                            }
-                                        )
-                                    }
-                                    DropdownMenuItem(
-                                        text = { Text("Print", color = Color(0xFF111115)) },
-                                        leadingIcon = { Icon(Icons.Default.Print, null, tint = Color(0xFF111115)) },
-                                        onClick = {
-                                            showMenu = false
-                                            navigator.print(context, selectedPhotos.first())
-                                        }
-                                    )
-                                    HorizontalDivider(color = Color(0xFFDCDCE0))
-                                    DropdownMenuItem(
-                                        text = { Text("Delete", color = MaterialTheme.colorScheme.error) },
-                                        leadingIcon = { Icon(Icons.Default.Delete, null, tint = MaterialTheme.colorScheme.error) },
-                                        onClick = {
-                                            showMenu = false
-                                            val selectedPhotos = activePhotos.filter { it.id in selectedIds }
-                                            requestTrash(selectedPhotos.map { it.contentUri })
-                                        }
-                                    )
-                                }
-                            }
-                        } else if (isBestTakesActive && analysisResults.isNotEmpty()) {
-                            TextButton(onClick = {
-                                isBestTakesActive = false
-                                viewModel?.resetCuration(group.photos)
-                            }) {
-                                Text("Reset", color = Color(0xFF111115))
-                            }
-                        }
+    val isPhysicalEnabled = remember { com.memorycurator.app.data.local.UserPreferences(context).isPhysicalStorageEnabled }
 
-                        if (!isSelectionMode) {
-                            IconButton(onClick = { isClusterView = !isClusterView }) {
-                                Icon(
-                                    imageVector = if (isClusterView) Icons.Default.GridView else Icons.Default.ViewAgenda,
-                                    contentDescription = if (isClusterView) "Grid View" else "Cluster View",
-                                    tint = Color(0xFF111115)
-                                )
-                            }
-                        }
-
-                        if (!isSelectionMode && (!isBestTakesActive || analysisResults.isEmpty() || notAnalyzed.isNotEmpty())) {
-                            Surface(
-                                onClick = {
-                                    isBestTakesActive = true
-                                    viewModel?.filterBestTakes(context, group.photos)
-                                },
-                                shape = RoundedCornerShape(12.dp),
-                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.25f),
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f))
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.AutoAwesome,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(13.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Text(
-                                        text = "FIND BEST TAKES",
-                                        color = MaterialTheme.colorScheme.primary,
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                }
-                            }
-                        }
-
-                        if (!isSelectionMode && isBestTakesActive && analysisResults.isNotEmpty() && isPhysicalEnabled && isDirty) {
-                            TextButton(onClick = { viewModel?.syncAllToExif(context) }) {
-                                Text("Save", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
-                            }
-                        }
+    AppScreenLayout(
+        title = group.title,
+        subtitle = "${activePhotos.size} photos",
+        selectedRoute = BottomNavItem.Timeline.route,
+        listState = listState,
+        topActions = {
+            if (isSelectionMode) {
+                val idsToSelectCount = if (analysisResults.isNotEmpty()) analysisResults.size else activePhotos.size
+                val isAllSelected = selectedIds.size == idsToSelectCount && idsToSelectCount > 0
+                IconButton(onClick = { viewModel?.selectAll() }) {
+                    Icon(
+                        imageVector = if (isAllSelected) Icons.Default.CheckCircle else Icons.Default.RadioButtonUnchecked,
+                        contentDescription = if (isAllSelected) "Deselect All" else "Select All",
+                        tint = Color(0xFF111115)
+                    )
+                }
+                IconButton(
+                    onClick = {
+                        val photos = activePhotos.filter { it.id in selectedIds }
+                        navigator.share(context, photos)
                     },
-                    colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
-                )
+                    enabled = selectedIds.isNotEmpty()
+                ) {
+                    Icon(
+                        Icons.Default.Share,
+                        "Share",
+                        tint = if (selectedIds.isNotEmpty()) Color(0xFF111115) else Color(0xFF111115).copy(alpha = 0.4f)
+                    )
+                }
+            } else {
+                if (isBestTakesActive && analysisResults.isNotEmpty()) {
+                    TextButton(onClick = {
+                        isBestTakesActive = false
+                        viewModel?.resetCuration(group.photos)
+                    }) {
+                        Text("Reset", color = Color(0xFF111115), fontWeight = FontWeight.Bold)
+                    }
+                }
+
+                IconButton(onClick = { isClusterView = !isClusterView },
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.68f))
+                        .border(0.8.dp, Color.Black.copy(alpha = 0.08f), CircleShape)) {
+                    Icon(
+                        imageVector = if (isClusterView) Icons.Default.GridView else Icons.Default.ViewAgenda,
+                        contentDescription = if (isClusterView) "Grid View" else "Cluster View",
+                        tint = Color(0xFF111115)
+                    )
+                }
+
+                if (!isBestTakesActive || analysisResults.isEmpty() || notAnalyzed.isNotEmpty()) {
+                    Surface(
+                        onClick = {
+                            isBestTakesActive = true
+                            viewModel?.filterBestTakes(context, group.photos)
+                        },
+                        modifier = Modifier.height(38.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        color = Color.White.copy(alpha = 0.72f),
+                        border = BorderStroke(0.8.dp, Color.Black.copy(alpha = 0.08f))
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.AutoAwesome,
+                                contentDescription = null,
+                                tint = Color(0xFF1C1C1E),
+                                modifier = Modifier.size(15.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "Best Takes",
+                                color = Color(0xFF1C1C1E),
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
+                }
+
+                if (isBestTakesActive && analysisResults.isNotEmpty() && isPhysicalEnabled && isDirty) {
+                    TextButton(
+                        onClick = { viewModel?.syncAllToExif(context) },
+                        modifier = Modifier.height(40.dp),
+                        shape = CircleShape,
+                        colors = ButtonDefaults.textButtonColors(
+                            containerColor = Color.White.copy(alpha = 0.68f),
+                            contentColor = MaterialTheme.colorScheme.primary
+                        ),
+                        border = BorderStroke(0.8.dp, Color.Black.copy(alpha = 0.08f)),
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp)
+                    ) {
+                        Text(
+                            text = "Save",
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFF1C1C1E)
+                        )
+                    }
+                }
             }
-        },
-        containerColor = Color.Transparent
-        ) { padding ->
+        }
+    ) { topPadding ->
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+        ) {
             AnimatedContent(
                 targetState = isAnalyzing,
                 transitionSpec = { fadeIn() togetherWith fadeOut() },
@@ -449,9 +351,8 @@ fun TimelineDetailScreen(
                 if (analyzing) {
                     progress?.let { currentProgress ->
                         Box(
-                            modifier = Modifier
-                                .padding(padding)
-                                .fillMaxSize()
+                            modifier = Modifier.fillMaxSize(),
+                            contentAlignment = Alignment.Center
                         ) {
                             AnalysisProgressView(currentProgress)
                         }
@@ -461,237 +362,295 @@ fun TimelineDetailScreen(
                         TimelineClusterView(
                             results = analysisResults,
                             photos = activePhotos,
-                            modifier = Modifier.padding(padding),
+                            modifier = Modifier.fillMaxSize(),
+                            state = listState,
+                            topPadding = topPadding,
                             onPhotoClick = { clickedItem, allList ->
                                 viewerSourceList = allList
                                 selectedIndex = allList.indexOfFirst { it.photo.id == clickedItem.photo.id }.coerceAtLeast(0)
                             }
                         )
                     } else {
-                        LazyVerticalGrid(
-                        columns = GridCells.Fixed(3),
-                        state = gridState,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(padding),
-                        contentPadding = PaddingValues(5.dp),
-                        verticalArrangement = Arrangement.spacedBy(1.dp),
-                        horizontalArrangement = Arrangement.spacedBy(1.dp)
-                    ) {
-                        if (isBestTakesActive && (keepers.isNotEmpty() || forReview.isNotEmpty() || notAnalyzed.isNotEmpty())) {
-                            // Section 1: Keepers
-                            if (keepers.isNotEmpty()) {
-                                item(span = { GridItemSpan(3) }, key = "keepers_header") {
-                                    val sectionIds = remember(keepers) { keepers.map { it.photo.id } }
-                                    val allSelected = remember(selectedIds, sectionIds) {
-                                        sectionIds.isNotEmpty() && sectionIds.all { selectedIds.contains(it) }
-                                    }
-                                    SectionHeaderSmall(
-                                        title = "Keepers",
-                                        icon = Icons.Default.AutoAwesome,
-                                        action = {
-                                            if (isSelectionMode) {
-                                                IconButton(onClick = { viewModel?.toggleSectionSelection(sectionIds) }) {
-                                                    Icon(
-                                                        imageVector = if (allSelected) Icons.Default.CheckCircle else Icons.Default.RadioButtonUnchecked,
-                                                        contentDescription = "Select All",
-                                                        tint = if (allSelected) MaterialTheme.colorScheme.primary else Color.White.copy(alpha = 0.7f)
-                                                    )
-                                                }
-                                            }
+                        // Structured 3D Elevated Cards for Keepers, For Review, Yet to Review
+                        LazyColumn(
+                            modifier = Modifier.fillMaxSize(),
+                            state = listState,
+                            contentPadding = PaddingValues(top = topPadding, bottom = 120.dp, start = 8.dp, end = 8.dp),
+                            verticalArrangement = Arrangement.spacedBy(14.dp)
+                        ) {
+                            if (isBestTakesActive && (keepers.isNotEmpty() || forReview.isNotEmpty() || notAnalyzed.isNotEmpty())) {
+                                // Section 1: Keepers (Pure White Card)
+                                if (keepers.isNotEmpty()) {
+                                    item(key = "keepers_section") {
+                                        val sectionIds = remember(keepers) { keepers.map { it.photo.id } }
+                                        val allSelected = remember(selectedIds, sectionIds) {
+                                            sectionIds.isNotEmpty() && sectionIds.all { selectedIds.contains(it) }
                                         }
-                                    )
-                                }
-                                 itemsIndexed(keepers, key = { _, result -> result.photo.id }) { index, result ->
-                                    PhotoGridItem(
-                                        photo = result.photo,
-                                        score = result.score,
-                                        rejectionReason = result.rejectionReason,
-                                        isBestTake = result.isBestTake,
-                                        isSelected = selectedIds.contains(result.photo.id),
-                                        isSelectionMode = isSelectionMode,
-                                        modifier = Modifier.animateItem(),
-                                        onClick = {
-                                            if (isSelectionMode) {
-                                                viewModel?.togglePhotoSelection(result.photo.id)
-                                            } else {
-                                                viewerSourceList = keepers
-                                                selectedIndex = index
-                                            }
-                                        },
-                                        onLongClick = {
-                                            viewModel?.togglePhotoSelection(result.photo.id)
-                                        }
-                                    )
-                                }
-                            }
-
-                            // Section 2: For Review
-                            if (forReview.isNotEmpty()) {
-                                item(span = { GridItemSpan(3) }, key = "review_header") {
-                                    val sectionIds = remember(forReview) { forReview.map { it.photo.id } }
-                                    val allSelected = remember(selectedIds, sectionIds) {
-                                        sectionIds.isNotEmpty() && sectionIds.all { selectedIds.contains(it) }
-                                    }
-                                    SectionHeaderSmall(
-                                        title = "For Review",
-                                        icon = Icons.Default.BatchPrediction,
-                                        action = {
-                                            if (isSelectionMode) {
-                                                IconButton(onClick = { viewModel?.toggleSectionSelection(sectionIds) }) {
-                                                    Icon(
-                                                        imageVector = if (allSelected) Icons.Default.CheckCircle else Icons.Default.RadioButtonUnchecked,
-                                                        contentDescription = "Select All",
-                                                        tint = if (allSelected) MaterialTheme.colorScheme.primary else Color.White.copy(alpha = 0.7f)
-                                                    )
-                                                }
-                                            }
-                                        }
-                                    )
-                                }
-                                itemsIndexed(forReview, key = { _, result -> result.photo.id }) { index, result ->
-                                    PhotoGridItem(
-                                        photo = result.photo,
-                                        score = result.score,
-                                        rejectionReason = result.rejectionReason,
-                                        isBestTake = result.isBestTake,
-                                        isSelected = selectedIds.contains(result.photo.id),
-                                        isSelectionMode = isSelectionMode,
-                                        modifier = Modifier.animateItem(),
-                                        onClick = {
-                                            if (isSelectionMode) {
-                                                viewModel?.togglePhotoSelection(result.photo.id)
-                                            } else {
-                                                viewerSourceList = forReview
-                                                selectedIndex = index
-                                            }
-                                        },
-                                        onLongClick = {
-                                            viewModel?.togglePhotoSelection(result.photo.id)
-                                        }
-                                    )
-                                }
-                            }
-
-                            // Section 3: Yet to Review / Unanalyzed
-                            if (notAnalyzed.isNotEmpty()) {
-                                item(span = { GridItemSpan(3) }, key = "not_analyzed_header") {
-                                    val sectionIds = remember(notAnalyzed) { notAnalyzed.map { it.photo.id } }
-                                    val unanalyzedPhotos = remember(notAnalyzed) { notAnalyzed.map { it.photo } }
-                                    val allSelected = remember(selectedIds, sectionIds) {
-                                        sectionIds.isNotEmpty() && sectionIds.all { selectedIds.contains(it) }
-                                    }
-                                    SectionHeaderSmall(
-                                        title = "Yet to Review",
-                                        icon = Icons.Default.HelpOutline,
-                                        action = {
-                                            if (isSelectionMode) {
-                                                IconButton(onClick = { viewModel?.toggleSectionSelection(sectionIds) }) {
-                                                    Icon(
-                                                        imageVector = if (allSelected) Icons.Default.CheckCircle else Icons.Default.RadioButtonUnchecked,
-                                                        contentDescription = "Select All",
-                                                        tint = if (allSelected) MaterialTheme.colorScheme.primary else Color.White.copy(alpha = 0.7f)
-                                                    )
-                                                }
-                                            } else {
-                                                Surface(
-                                                    onClick = {
-                                                        viewModel?.filterBestTakes(context, unanalyzedPhotos)
-                                                    },
-                                                    shape = RoundedCornerShape(14.dp),
-                                                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.2f),
-                                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f))
-                                                ) {
-                                                    Row(
-                                                        modifier = Modifier
-                                                            .graphicsLayer(compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen)
-                                                            .drawWithCache {
-                                                                onDrawWithContent {
-                                                                    drawContent()
-                                                                    drawRect(
-                                                                        color = Color.White.copy(alpha = 0.15f),
-                                                                        blendMode = BlendMode.Overlay
-                                                                    )
-                                                                }
+                                        App3DCard(isEven = true) {
+                                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                SectionHeaderSmall(
+                                                    title = "Keepers",
+                                                    icon = Icons.Default.AutoAwesome,
+                                                    action = {
+                                                        if (isSelectionMode) {
+                                                            IconButton(onClick = { viewModel?.toggleSectionSelection(sectionIds) }) {
+                                                                Icon(
+                                                                    imageVector = if (allSelected) Icons.Default.CheckCircle else Icons.Default.RadioButtonUnchecked,
+                                                                    contentDescription = "Select All",
+                                                                    tint = if (allSelected) MaterialTheme.colorScheme.primary else Color(0xFF666670)
+                                                                )
                                                             }
-                                                            .padding(horizontal = 10.dp, vertical = 5.dp),
-                                                        verticalAlignment = Alignment.CenterVertically
+                                                        }
+                                                    }
+                                                )
+                                                val chunkedKeepers = remember(keepers) { keepers.chunked(3) }
+                                                chunkedKeepers.forEach { rowItems ->
+                                                    Row(
+                                                        modifier = Modifier.fillMaxWidth(),
+                                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                                                     ) {
-                                                        Icon(
-                                                            imageVector = Icons.Default.AutoAwesome,
-                                                            contentDescription = "Best Takes",
-                                                            tint = MaterialTheme.colorScheme.primary,
-                                                            modifier = Modifier.size(13.dp)
-                                                        )
-                                                        Spacer(Modifier.width(4.dp))
-                                                        Text(
-                                                            text = "Best Takes",
-                                                            color = MaterialTheme.colorScheme.primary,
-                                                            fontSize = 11.sp,
-                                                            fontWeight = FontWeight.Bold
-                                                        )
+                                                        rowItems.forEach { result ->
+                                                            val globalIndex = keepers.indexOf(result)
+                                                            Box(modifier = Modifier.weight(1f)) {
+                                                                PhotoGridItem(
+                                                                    photo = result.photo,
+                                                                    score = result.score,
+                                                                    rejectionReason = result.rejectionReason,
+                                                                    isBestTake = result.isBestTake,
+                                                                    isSelected = selectedIds.contains(result.photo.id),
+                                                                    isSelectionMode = isSelectionMode,
+                                                                    modifier = Modifier.clip(RoundedCornerShape(8.dp)),
+                                                                    onClick = {
+                                                                        if (isSelectionMode) {
+                                                                            viewModel?.togglePhotoSelection(result.photo.id)
+                                                                        } else {
+                                                                            viewerSourceList = keepers
+                                                                            selectedIndex = globalIndex
+                                                                        }
+                                                                    },
+                                                                    onLongClick = {
+                                                                        viewModel?.togglePhotoSelection(result.photo.id)
+                                                                    }
+                                                                )
+                                                            }
+                                                        }
+                                                        repeat(3 - rowItems.size) {
+                                                            Spacer(modifier = Modifier.weight(1f))
+                                                        }
                                                     }
                                                 }
                                             }
                                         }
-                                    )
-                                }
-                                itemsIndexed(notAnalyzed, key = { _, result -> result.photo.id }) { index, result ->
-                                    PhotoGridItem(
-                                        photo = result.photo,
-                                        score = result.score,
-                                        rejectionReason = result.rejectionReason,
-                                        isBestTake = result.isBestTake,
-                                        isSelected = selectedIds.contains(result.photo.id),
-                                        isSelectionMode = isSelectionMode,
-                                        modifier = Modifier.animateItem(),
-                                        onClick = {
-                                            if (isSelectionMode) {
-                                                viewModel?.togglePhotoSelection(result.photo.id)
-                                            } else {
-                                                viewerSourceList = notAnalyzed
-                                                selectedIndex = index
-                                            }
-                                        },
-                                        onLongClick = {
-                                            viewModel?.togglePhotoSelection(result.photo.id)
-                                        }
-                                    )
-                                }
-                            }
-                        } else {
-                            // Default Grid View (Standard non-curated view)
-                            // Optimization: Use the reactive analysisResults to ensure Pass 2 updates appear
-                            itemsIndexed(analysisResults, key = { _, result -> result.photo.id }) { index, result ->
-                                PhotoGridItem(
-                                    photo = result.photo,
-                                    score = result.score,
-                                    rejectionReason = result.rejectionReason,
-                                    isBestTake = result.isBestTake,
-                                    isSelected = selectedIds.contains(result.photo.id),
-                                    isSelectionMode = isSelectionMode,
-                                    modifier = Modifier.animateItem(),
-                                    onClick = {
-                                        if (isSelectionMode) {
-                                            viewModel?.togglePhotoSelection(result.photo.id)
-                                        } else {
-                                            viewerSourceList = analysisResults
-                                            selectedIndex = index
-                                        }
-                                    },
-                                    onLongClick = {
-                                        viewModel?.togglePhotoSelection(result.photo.id)
                                     }
-                                )
+                                }
+
+                                // Section 2: For Review (Soft Off-White Card)
+                                if (forReview.isNotEmpty()) {
+                                    item(key = "review_section") {
+                                        val sectionIds = remember(forReview) { forReview.map { it.photo.id } }
+                                        val allSelected = remember(selectedIds, sectionIds) {
+                                            sectionIds.isNotEmpty() && sectionIds.all { selectedIds.contains(it) }
+                                        }
+                                        App3DCard(isEven = false) {
+                                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                SectionHeaderSmall(
+                                                    title = "For Review",
+                                                    icon = Icons.Default.BatchPrediction,
+                                                    action = {
+                                                        if (isSelectionMode) {
+                                                            IconButton(onClick = { viewModel?.toggleSectionSelection(sectionIds) }) {
+                                                                Icon(
+                                                                    imageVector = if (allSelected) Icons.Default.CheckCircle else Icons.Default.RadioButtonUnchecked,
+                                                                    contentDescription = "Select All",
+                                                                    tint = if (allSelected) MaterialTheme.colorScheme.primary else Color(0xFF666670)
+                                                                )
+                                                            }
+                                                        }
+                                                    }
+                                                )
+                                                val chunkedReview = remember(forReview) { forReview.chunked(3) }
+                                                chunkedReview.forEach { rowItems ->
+                                                    Row(
+                                                        modifier = Modifier.fillMaxWidth(),
+                                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                                    ) {
+                                                        rowItems.forEach { result ->
+                                                            val globalIndex = forReview.indexOf(result)
+                                                            Box(modifier = Modifier.weight(1f)) {
+                                                                PhotoGridItem(
+                                                                    photo = result.photo,
+                                                                    score = result.score,
+                                                                    rejectionReason = result.rejectionReason,
+                                                                    isBestTake = result.isBestTake,
+                                                                    isSelected = selectedIds.contains(result.photo.id),
+                                                                    isSelectionMode = isSelectionMode,
+                                                                    modifier = Modifier.clip(RoundedCornerShape(8.dp)),
+                                                                    onClick = {
+                                                                        if (isSelectionMode) {
+                                                                            viewModel?.togglePhotoSelection(result.photo.id)
+                                                                        } else {
+                                                                            viewerSourceList = forReview
+                                                                            selectedIndex = globalIndex
+                                                                        }
+                                                                    },
+                                                                    onLongClick = {
+                                                                        viewModel?.togglePhotoSelection(result.photo.id)
+                                                                    }
+                                                                )
+                                                            }
+                                                        }
+                                                        repeat(3 - rowItems.size) {
+                                                            Spacer(modifier = Modifier.weight(1f))
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+
+                                // Section 3: Yet to Review (Pure White Card)
+                                if (notAnalyzed.isNotEmpty()) {
+                                    item(key = "not_analyzed_section") {
+                                        val sectionIds = remember(notAnalyzed) { notAnalyzed.map { it.photo.id } }
+                                        val unanalyzedPhotos = remember(notAnalyzed) { notAnalyzed.map { it.photo } }
+                                        val allSelected = remember(selectedIds, sectionIds) {
+                                            sectionIds.isNotEmpty() && sectionIds.all { selectedIds.contains(it) }
+                                        }
+                                        App3DCard(isEven = true) {
+                                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                SectionHeaderSmall(
+                                                    title = "Yet to Review",
+                                                    icon = Icons.Default.HelpOutline,
+                                                    action = {
+                                                        if (isSelectionMode) {
+                                                            IconButton(onClick = { viewModel?.toggleSectionSelection(sectionIds) }) {
+                                                                Icon(
+                                                                    imageVector = if (allSelected) Icons.Default.CheckCircle else Icons.Default.RadioButtonUnchecked,
+                                                                    contentDescription = "Select All",
+                                                                    tint = if (allSelected) MaterialTheme.colorScheme.primary else Color(0xFF666670)
+                                                                )
+                                                            }
+                                                        } else {
+                                                            Surface(
+                                                                onClick = {
+                                                                    viewModel?.filterBestTakes(context, unanalyzedPhotos)
+                                                                },
+                                                                shape = RoundedCornerShape(14.dp),
+                                                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.2f),
+                                                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f))
+                                                            ) {
+                                                                Row(
+                                                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                                                    verticalAlignment = Alignment.CenterVertically
+                                                                ) {
+                                                                    Icon(
+                                                                        imageVector = Icons.Default.AutoAwesome,
+                                                                        contentDescription = "Best Takes",
+                                                                        tint = MaterialTheme.colorScheme.primary,
+                                                                        modifier = Modifier.size(13.dp)
+                                                                    )
+                                                                    Spacer(Modifier.width(4.dp))
+                                                                    Text(
+                                                                        text = "Best Takes",
+                                                                        color = MaterialTheme.colorScheme.primary,
+                                                                        fontSize = 11.sp,
+                                                                        fontWeight = FontWeight.Bold
+                                                                    )
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                )
+                                                val chunkedNotAnalyzed = remember(notAnalyzed) { notAnalyzed.chunked(3) }
+                                                chunkedNotAnalyzed.forEach { rowItems ->
+                                                    Row(
+                                                        modifier = Modifier.fillMaxWidth(),
+                                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                                    ) {
+                                                        rowItems.forEach { result ->
+                                                            val globalIndex = notAnalyzed.indexOf(result)
+                                                            Box(modifier = Modifier.weight(1f)) {
+                                                                PhotoGridItem(
+                                                                    photo = result.photo,
+                                                                    score = result.score,
+                                                                    rejectionReason = result.rejectionReason,
+                                                                    isBestTake = result.isBestTake,
+                                                                    isSelected = selectedIds.contains(result.photo.id),
+                                                                    isSelectionMode = isSelectionMode,
+                                                                    modifier = Modifier.clip(RoundedCornerShape(8.dp)),
+                                                                    onClick = {
+                                                                        if (isSelectionMode) {
+                                                                            viewModel?.togglePhotoSelection(result.photo.id)
+                                                                        } else {
+                                                                            viewerSourceList = notAnalyzed
+                                                                            selectedIndex = globalIndex
+                                                                        }
+                                                                    },
+                                                                    onLongClick = {
+                                                                        viewModel?.togglePhotoSelection(result.photo.id)
+                                                                    }
+                                                                )
+                                                            }
+                                                        }
+                                                        repeat(3 - rowItems.size) {
+                                                            Spacer(modifier = Modifier.weight(1f))
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            } else {
+                                item(key = "default_grid_card") {
+                                    App3DCard(isEven = true) {
+                                        val chunkedAll = remember(analysisResults) { analysisResults.chunked(3) }
+                                        chunkedAll.forEach { rowItems ->
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                            ) {
+                                                rowItems.forEach { result ->
+                                                    val globalIndex = analysisResults.indexOf(result)
+                                                    Box(modifier = Modifier.weight(1f)) {
+                                                        PhotoGridItem(
+                                                            photo = result.photo,
+                                                            score = result.score,
+                                                            rejectionReason = result.rejectionReason,
+                                                            isBestTake = result.isBestTake,
+                                                            isSelected = selectedIds.contains(result.photo.id),
+                                                            isSelectionMode = isSelectionMode,
+                                                            modifier = Modifier.clip(RoundedCornerShape(8.dp)),
+                                                            onClick = {
+                                                                if (isSelectionMode) {
+                                                                    viewModel?.togglePhotoSelection(result.photo.id)
+                                                                } else {
+                                                                    viewerSourceList = analysisResults
+                                                                    selectedIndex = globalIndex
+                                                                }
+                                                            },
+                                                            onLongClick = {
+                                                                viewModel?.togglePhotoSelection(result.photo.id)
+                                                          }
+                                                        )
+                                                    }
+                                                }
+                                                repeat(3 - rowItems.size) {
+                                                    Spacer(modifier = Modifier.weight(1f))
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
                 }
             }
         }
-    }
 
-        // Full Screen Large Photo/Video Viewer (Always use Curation Mode)
+        // Full Screen Large Photo/Video Viewer
         if (selectedIndex >= 0) {
             CurationViewerScreen(
                 results = viewerSourceList,
@@ -703,22 +662,6 @@ fun TimelineDetailScreen(
                 onEditComplete = { viewModel?.refresh() }
             )
         }
-
-        /*
-        if (showDeleteConfirmation) {
-            val selectedPhotos = activePhotos.filter { it.id in selectedIds }
-            com.memorycurator.app.ui.components.DeleteConfirmationDialog(
-                itemCount = selectedPhotos.size.coerceAtLeast(1),
-                onConfirm = {
-                    showDeleteConfirmation = false
-                    requestTrash(selectedPhotos.map { it.contentUri })
-                },
-                onDismiss = {
-                    showDeleteConfirmation = false
-                }
-            )
-        }
-        */
     }
 }
 
@@ -791,7 +734,7 @@ fun PhotoGridItem(
             ) {
                 Row(
                     modifier = Modifier
-                        .graphicsLayer(compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen)
+                        .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
                         .drawWithCache {
                             onDrawWithContent {
                                 drawContent()
@@ -864,7 +807,6 @@ fun PhotoGridItem(
                     .fillMaxSize()
                     .background(if (isSelected) Color.White.copy(alpha = 0.2f) else Color.Transparent)
             )
-            // Move selection checkmark to Top End to avoid collision with score in Bottom End
             Box(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
@@ -900,7 +842,7 @@ fun SectionHeaderSmall(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .padding(horizontal = 4.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Icon(icon, null, tint = Color(0xFF111115), modifier = Modifier.size(20.dp))
