@@ -1,6 +1,5 @@
 package com.memorycurator.app.feature.timeline.ui
 
-import androidx.compose.animation.*
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -33,10 +32,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
-import com.memorycurator.app.feature.albums.model.Album
 import com.memorycurator.app.ui.preview.PreviewStockPhotos
 import com.memorycurator.app.feature.timeline.model.TimelineGroup
+import com.memorycurator.app.ui.components.App3DCard
 import com.memorycurator.app.ui.components.AppScreenLayout
+import com.memorycurator.app.ui.navigation.BottomNavItem
 import com.memorycurator.app.ui.theme.GlassTheme
 import java.text.SimpleDateFormat
 import java.util.*
@@ -47,35 +47,30 @@ fun TimelineScreen(
     onGroupClick: (TimelineGroup) -> Unit,
     onBestTakesClick: (TimelineGroup) -> Unit,
     onRefresh: () -> Unit = {},
+    onRouteSelected: (String) -> Unit = {},
     state: LazyListState = rememberLazyListState(),
 ) {
-    val isScrollingUp = com.memorycurator.app.ui.navigation.rememberIsScrollingUp(state)
-
     AppScreenLayout(
-        showFloatingActions = isScrollingUp,
+        title = "Timeline",
+        subtitle = "${groups.sumOf { it.photos.size }} memories curated",
+        selectedRoute = BottomNavItem.Timeline.route,
+        onRouteSelected = onRouteSelected,
+        listState = state,
         topActions = {
-            Surface(
-                onClick = onRefresh,
-                modifier = Modifier.size(36.dp),
-                shape = CircleShape,
-                color = Color.White,
-                shadowElevation = 6.dp,
-                border = BorderStroke(0.8.dp, Color(0xFFDDDDDD))
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = Icons.Default.Refresh,
-                        contentDescription = "Refresh",
-                        tint = Color(0xFF2C2C2E),
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
+            IconButton(onClick = onRefresh) {
+                Icon(
+                    imageVector = Icons.Default.Refresh,
+                    contentDescription = "Refresh",
+                    tint = Color(0xFF111115)
+                )
             }
         }
     ) { topPadding ->
         if (groups.isEmpty()) {
             Box(
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(top = topPadding, bottom = 100.dp, start = 24.dp, end = 24.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
@@ -84,46 +79,26 @@ fun TimelineScreen(
                     textAlign = TextAlign.Center
                 )
             }
-        }
-
-        // Main Hyper-Compact Timeline Stream with 33% Percentage Screen Height Padding
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            state = state,
-            contentPadding = PaddingValues(top = topPadding, bottom = 120.dp, start = 8.dp, end = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            // Large Editorial Hero Title
-            item {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 4.dp, vertical = 8.dp)
-                ) {
-                    Text(
-                        text = "Timeline",
-                        color = Color(0xFF111115),
-                        fontSize = 34.sp,
-                        fontWeight = FontWeight.Black,
-                        letterSpacing = (-0.5).sp
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = "${groups.sumOf { it.photos.size }} memories curated",
-                        color = Color(0xFF666670),
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Medium
+        } else {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                state = state,
+                contentPadding = PaddingValues(
+                    top = topPadding,
+                    bottom = 120.dp,
+                    start = 12.dp,
+                    end = 12.dp
+                ),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                itemsIndexed(groups, key = { _, group -> "${group.title}_${group.photos.firstOrNull()?.dateTaken ?: 0}" }) { index, group ->
+                    TimelineCard(
+                        group = group,
+                        index = index,
+                        onClick = { onGroupClick(group) },
+                        onBestTakesClick = { onBestTakesClick(group) }
                     )
                 }
-            }
-
-            itemsIndexed(groups, key = { _, group -> group.title }) { index, group ->
-                TimelineCard(
-                    group = group,
-                    index = index,
-                    onClick = { onGroupClick(group) },
-                    onBestTakesClick = { onBestTakesClick(group) }
-                )
             }
         }
     }
@@ -154,24 +129,15 @@ fun TimelineCard(
         } else null
     }
 
-    // 3D Elevated Alternating Cards (Pure White vs Soft Off-White)
-    val cardBgColor = if (index % 2 == 0) Color.White else Color(0xFFEBEBEF)
-
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        color = cardBgColor,
-        shape = RoundedCornerShape(18.dp),
-        shadowElevation = 8.dp,
-        tonalElevation = 2.dp,
-        border = BorderStroke(0.8.dp, Color(0xFFDCDCE0))
+    App3DCard(
+        isEven = index % 2 == 0,
+        onClick = onClick
     ) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(12.dp),
+            modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.Top
         ) {
-            // 1. Signature Date Column (High Contrast Dark Text)
+            // 1. Signature Date Column
             Column(
                 modifier = Modifier
                     .width(40.dp)
@@ -200,7 +166,7 @@ fun TimelineCard(
 
             Spacer(modifier = Modifier.width(8.dp))
 
-            // 2. Signature Timeline Line and Dot
+            // 2. Signature Timeline Line and Dot (fixed height to avoid IntrinsicSize.Min LazyRow crash)
             Box(
                 modifier = Modifier
                     .height(115.dp)
@@ -220,12 +186,8 @@ fun TimelineCard(
             Spacer(modifier = Modifier.width(10.dp))
 
             // 3. Compact Anchored Content Area
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .clickable { onClick() }
-            ) {
-                // Slim 1-Line Header Row (High Contrast Text)
+            Column(modifier = Modifier.weight(1f)) {
+                // Slim 1-Line Header Row
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -247,7 +209,7 @@ fun TimelineCard(
                         )
                     }
 
-                    // Compact Action Pill (High Contrast)
+                    // Compact Best Takes Action Pill
                     val isAnalyzed = bestTakesCount != null
                     Surface(
                         onClick = onBestTakesClick,
@@ -303,7 +265,7 @@ fun TimelineCard(
                                 .size(80.dp)
                                 .clip(RoundedCornerShape(10.dp))
                                 .border(
-                                    width = if (photo.isBestTake) 2.dp else 0.8.dp,
+                                    width = if (photo.isBestTake) 1.5.dp else 0.8.dp,
                                     color = if (photo.isBestTake) Color(0xFF2E7D32) else Color(0xFFCCCCCC),
                                     shape = RoundedCornerShape(10.dp)
                                 )
@@ -354,12 +316,10 @@ fun TimelineScreenPreview() {
     )
 
     GlassTheme {
-        Box(modifier = Modifier.background(Color(0xFFF4F4F8))) {
-            TimelineScreen(
-                groups = listOf(mockGroup1, mockGroup2),
-                onGroupClick = {},
-                onBestTakesClick = {}
-            )
-        }
+        TimelineScreen(
+            groups = listOf(mockGroup1, mockGroup2),
+            onGroupClick = {},
+            onBestTakesClick = {}
+        )
     }
 }

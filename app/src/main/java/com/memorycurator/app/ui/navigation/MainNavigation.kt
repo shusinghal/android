@@ -330,6 +330,7 @@ fun MainNavigationContent(
                 )
         )
 
+        /*
         // Bottom Scrim / Gradient Shadow (near bottom navigation)
         Box(
             modifier = Modifier
@@ -361,6 +362,7 @@ fun MainNavigationContent(
                 onRouteSelected = onRouteSelected
             )
         }
+        */
     }
 }
 
