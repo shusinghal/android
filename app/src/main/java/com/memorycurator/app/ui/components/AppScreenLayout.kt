@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.sp
 import com.memorycurator.app.ui.navigation.AppBottomBar
 import com.memorycurator.app.ui.navigation.rememberIsScrollingUp
 
+
 @Composable
 fun AppScreenLayout(
     title: String? = null,
@@ -89,7 +90,7 @@ fun AppScreenLayout(
     val dummyState = rememberLazyListState()
     val activeState = listState ?: dummyState
     val isScrollingUp = rememberIsScrollingUp(activeState)
-
+    val statusBarHeightDp = with(density) { WindowInsets.statusBars.getTop(density).toDp() }
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -102,17 +103,18 @@ fun AppScreenLayout(
         // 2. Top Surface Fade (matches background color instead of black)
         Box(
             modifier = Modifier
-                .align(Alignment.TopCenter)
                 .fillMaxWidth()
-                .height(currentHeaderHeightDp + 24.dp)
+                .statusBarsPadding()
+                .windowInsetsTopHeight(WindowInsets.statusBars)
+            //    .height(30.dp)
                 .background(
                     Brush.verticalGradient(
                         0.0f to backgroundColor,
-                        0.72f to backgroundColor.copy(alpha = 0.92f),
-                        1.0f to Color.Transparent
+                        1.0f to backgroundColor.copy(alpha = 0.8f)
                     )
                 )
         )
+
 
         // 3. Collapsing Header (Title + Top Actions)
         Box(
@@ -158,7 +160,7 @@ fun AppScreenLayout(
             AnimatedVisibility(
                 visible = showFloatingActions,
                 enter = fadeIn(),
-                exit = fadeOut(),
+                //exit = fadeOut(),
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
                     .height(56.dp)
@@ -184,7 +186,7 @@ fun AppScreenLayout(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(110.dp)
+                    .height(30.dp)
                     .background(
                         Brush.verticalGradient(
                             0.0f to Color.Transparent,
@@ -196,17 +198,17 @@ fun AppScreenLayout(
         }
 
         // 5. Floating AppBottomBar
-        AnimatedVisibility(
-            visible = isScrollingUp,
-            enter = slideInVertically { it } + fadeIn(),
-            exit = slideOutVertically { it } + fadeOut(),
-            modifier = Modifier.align(Alignment.BottomCenter)
-        ) {
-            AppBottomBar(
-                selectedRoute = selectedRoute,
-                onRouteSelected = onRouteSelected
-            )
-        }
+//        AnimatedVisibility(
+//            visible = isScrollingUp,
+//            enter = slideInVertically { it } + fadeIn(),
+//            exit = slideOutVertically { it } + fadeOut(),
+//            modifier = Modifier.align(Alignment.BottomCenter)
+//        ) {
+//            AppBottomBar(
+//                selectedRoute = selectedRoute,
+//                onRouteSelected = onRouteSelected
+//            )
+//        }
     }
 }
 

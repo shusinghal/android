@@ -33,6 +33,8 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import java.util.concurrent.TimeUnit
 import com.memorycurator.app.data.notifications.MemoryNotificationWorker
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsControllerCompat
 
 class MainActivity : ComponentActivity() {
 
@@ -91,6 +93,9 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+        val window = window
+        val windowInsetsController = WindowCompat.getInsetsController(window, window.decorView)
+        windowInsetsController.isAppearanceLightStatusBars = true
     }
 
     override fun onResume() {

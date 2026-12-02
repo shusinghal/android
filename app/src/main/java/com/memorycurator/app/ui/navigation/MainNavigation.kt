@@ -4,10 +4,12 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Scaffold
@@ -20,6 +22,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -313,39 +316,39 @@ fun MainNavigationContent(
                 }
             }
         }
+        val density = LocalDensity.current
+        val statusBarHeightDp = with(density) { WindowInsets.statusBars.getTop(density).toDp() }
 
-        // Top Scrim / Gradient Shadow (near status bar)
-        Box(
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .fillMaxWidth()
-                .height(90.dp)
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(
-                            Color.Black.copy(alpha = 0.25f),
-                            Color.Transparent
-                        )
-                    )
-                )
-        )
+        // Top Surface Fade (strictly covering the notification bar)
+//        Box(
+//            modifier = Modifier
+//                .align(Alignment.TopCenter)
+//                .fillMaxWidth()
+//                .height(statusBarHeightDp) // <--- Exactly matches notification bar height
+//                .background(
+//                    Brush.verticalGradient(
+//                        0.0f to Color.White,
+//                        1.0f to Color.White.copy(alpha = 0.8f)
+//                    )
+//                )
+//        )
 
-        /*
+
         // Bottom Scrim / Gradient Shadow (near bottom navigation)
-        Box(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .height(110.dp)
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(
-                            Color.Transparent,
-                            Color.Black.copy(alpha = 0.25f)
-                        )
-                    )
-                )
-        )
+//        Box(
+//            modifier = Modifier
+//                .align(Alignment.BottomCenter)
+//                .fillMaxWidth()
+//                .height(50.dp)
+//                .background(
+//                    Brush.verticalGradient(
+//                        colors = listOf(
+//                            Color.Transparent,
+//                            Color.Black.copy(alpha = 0.25f)
+//                        )
+//                    )
+//                )
+//        )
 
         // Floating AppBottomBar pinned at Alignment.BottomCenter (Identical to CurationViewerScreen floating layer)
         val showBottomBar = remember(selectedRoute, selectedTimelineGroup, isScrollingUp) {
@@ -362,7 +365,7 @@ fun MainNavigationContent(
                 onRouteSelected = onRouteSelected
             )
         }
-        */
+
     }
 }
 
