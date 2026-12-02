@@ -264,11 +264,25 @@ fun TimelineDetailScreen(
                 }
             } else {
                 if (isBestTakesActive && analysisResults.isNotEmpty()) {
-                    TextButton(onClick = {
-                        isBestTakesActive = false
-                        viewModel?.resetCuration(group.photos)
-                    }) {
-                        Text("Reset", color = Color(0xFF111115), fontWeight = FontWeight.Bold)
+                    TextButton(
+                        onClick = {
+                            isBestTakesActive = false
+                            viewModel?.resetCuration(group.photos)
+                        },
+                        modifier = Modifier.height(38.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.textButtonColors(
+                            containerColor = Color.White.copy(alpha = 0.72f),
+                            contentColor = Color(0xFF1C1C1E)
+                        ),
+                        border = BorderStroke(0.8.dp, Color.Black.copy(alpha = 0.08f)),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp)
+                    ) {
+                        Text(
+                            text = "Reset",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
                     }
                 }
 
