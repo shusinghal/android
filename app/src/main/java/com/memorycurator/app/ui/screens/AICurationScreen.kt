@@ -789,7 +789,7 @@ fun AICurationScreenPreview() {
                 override suspend fun updateSystemMetadata(
                     id: Long, uri: String, bucketId: String?, folderName: String?,
                     dateTaken: Long, dateModified: Long, mimeType: String?,
-                    width: Int, height: Int, size: Long
+                    width: Int, height: Int, size: Long, isFavorite: Boolean
                 ) {}
             })
         )
