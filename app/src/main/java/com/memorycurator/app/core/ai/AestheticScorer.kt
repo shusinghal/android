@@ -119,9 +119,6 @@ class AestheticScorer {
         val height = bitmap.height
         if (width < 6 || height < 6) return 0.5f
 
-        val pixels = IntArray(width * height)
-        bitmap.getPixels(pixels, 0, width, 0, 0, width, height)
-
         val gridEdges = FloatArray(9)
         val cellW = width / 3
         val cellH = height / 3
@@ -137,18 +134,13 @@ class AestheticScorer {
 
                 for (y in startY until endY step 3) {
                     for (x in startX until endX step 3) {
-                        val idx = y * width + x
-                        val rightIdx = y * width + (x + 1)
-                        val downIdx = (y + 1) * width + x
-                        if (rightIdx < pixels.size && downIdx < pixels.size) {
-                            val lum = getLuminance(pixels[idx])
-                            val lumR = getLuminance(pixels[rightIdx])
-                            val lumD = getLuminance(pixels[downIdx])
-                            val dx = lumR - lum
-                            val dy = lumD - lum
-                            edgeSum += sqrt(dx * dx + dy * dy)
-                            samples++
-                        }
+                        val lum = getLuminance(bitmap.getPixel(x, y))
+                        val lumR = getLuminance(bitmap.getPixel(x + 1, y))
+                        val lumD = getLuminance(bitmap.getPixel(x, y + 1))
+                        val dx = lumR - lum
+                        val dy = lumD - lum
+                        edgeSum += sqrt(dx * dx + dy * dy)
+                        samples++
                     }
                 }
                 gridEdges[cy * 3 + cx] = if (samples > 0) (edgeSum / samples).toFloat() else 0f
@@ -167,18 +159,15 @@ class AestheticScorer {
     }
 
     private fun calculateColorHarmony(bitmap: Bitmap): Float {
-        val pixels = IntArray(bitmap.width * bitmap.height)
-        bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
-        
+        val pixels = sampledPixels(bitmap, 500)
         var totalSaturation = 0f
-        val step = (pixels.size / 500).coerceAtLeast(1)
         var sampleCount = 0
         val hsv = FloatArray(3)
         var minSat = 1f
         var maxSat = 0f
 
-        for (i in pixels.indices step step) {
-            Color.colorToHSV(pixels[i], hsv)
+        for (pixel in pixels) {
+            Color.colorToHSV(pixel, hsv)
             val sat = hsv[1]
             totalSaturation += sat
             if (sat < minSat) minSat = sat
@@ -187,7 +176,7 @@ class AestheticScorer {
         }
         val avgSaturation = if (sampleCount > 0) totalSaturation / sampleCount else 0.5f
         val satSpread = (maxSat - minSat).coerceIn(0f, 1f)
-        
+
         val satScore = when {
             avgSaturation in 0.15f..0.75f -> 1.0f
             avgSaturation < 0.15f -> (avgSaturation / 0.15f).coerceIn(0.3f, 1.0f)
@@ -198,72 +187,66 @@ class AestheticScorer {
     }
 
     private fun calculateContrast(bitmap: Bitmap): Float {
-        val pixels = IntArray(bitmap.width * bitmap.height)
-        bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
-        
+        val pixels = sampledPixels(bitmap, 500)
+        if (pixels.isEmpty()) return 0.5f
+
         var minLum = 1f
         var maxLum = 0f
         var sumLum = 0.0
         var sumSqLum = 0.0
-        val step = (pixels.size / 500).coerceAtLeast(1)
-        var count = 0
-        
-        for (i in pixels.indices step step) {
-            val lum = getLuminance(pixels[i])
+
+        for (pixel in pixels) {
+            val lum = getLuminance(pixel)
             if (lum < minLum) minLum = lum
             if (lum > maxLum) maxLum = lum
             sumLum += lum
             sumSqLum += lum * lum
-            count++
         }
 
-        if (count == 0) return 0.5f
-        val meanLum = sumLum / count
-        val variance = (sumSqLum / count) - (meanLum * meanLum)
+        val meanLum = sumLum / pixels.size
+        val variance = (sumSqLum / pixels.size) - (meanLum * meanLum)
         val stdDev = sqrt(variance.coerceAtLeast(0.0)).toFloat()
         val dynamicRange = (maxLum - minLum).coerceIn(0f, 1f)
-        
         val stdDevScore = (stdDev / 0.25f).coerceIn(0.3f, 1.0f)
         return (dynamicRange * 0.5f + stdDevScore * 0.5f).coerceIn(0f, 1f)
     }
 
-    /**
-     * Scores brightness distribution based on histogram balance.
-     * Penalizes overexposure (clipping) and underexposure (crushing).
-     */
     private fun calculateBrightnessDistribution(bitmap: Bitmap): Float {
-        val width = bitmap.width
-        val height = bitmap.height
-        val pixels = IntArray(width * height)
-        bitmap.getPixels(pixels, 0, width, 0, 0, width, height)
+        val pixels = sampledPixels(bitmap, 1000)
+        if (pixels.isEmpty()) return 0.5f
 
         var highlightClipped = 0
         var shadowCrushed = 0
         var totalLum = 0.0
-        val step = (pixels.size / 1000).coerceAtLeast(1)
-        var count = 0
 
-        for (i in pixels.indices step step) {
-            val lum = getLuminance(pixels[i])
+        for (pixel in pixels) {
+            val lum = getLuminance(pixel)
             if (lum > 0.98f) highlightClipped++
             if (lum < 0.02f) shadowCrushed++
             totalLum += lum
-            count++
         }
 
-        if (count == 0) return 0.5f
-
-        val avgBrightness = (totalLum / count).toFloat()
-        val highlightRatio = highlightClipped.toFloat() / count
-        val shadowRatio = shadowCrushed.toFloat() / count
-
-        // Ideal average brightness is around 0.5 (middle gray)
+        val avgBrightness = (totalLum / pixels.size).toFloat()
+        val highlightRatio = highlightClipped.toFloat() / pixels.size
+        val shadowRatio = shadowCrushed.toFloat() / pixels.size
         val brightnessBalance = 1.0f - abs(avgBrightness - 0.5f)
-        
-        // Penalize heavy clipping or crushing
         val exposureScore = (1.0f - (highlightRatio * 2f + shadowRatio * 1.5f)).coerceIn(0f, 1f)
 
         return (brightnessBalance * 0.4f + exposureScore * 0.6f).coerceIn(0f, 1f)
+    }
+
+    private fun sampledPixels(bitmap: Bitmap, maxSamples: Int): IntArray {
+        val area = bitmap.width.toLong() * bitmap.height.toLong()
+        val step = sqrt((area / maxSamples.coerceAtLeast(1)).toDouble()).toInt().coerceAtLeast(1)
+        val samples = IntArray(maxSamples)
+        var count = 0
+        loop@ for (y in 0 until bitmap.height step step) {
+            for (x in 0 until bitmap.width step step) {
+                if (count == maxSamples) break@loop
+                samples[count++] = bitmap.getPixel(x, y)
+            }
+        }
+        return samples.copyOf(count)
     }
 
     private fun getLuminance(pixel: Int): Float {
