@@ -350,7 +350,8 @@ fun MainNavigationContent(
 //                )
 //        )
 
-        // Floating AppBottomBar pinned at Alignment.BottomCenter (hidden when viewing detail screens)
+        /*
+        // Floating AppBottomBar pinned at Alignment.BottomCenter
         val showBottomBar = remember(selectedRoute, selectedTimelineGroup, selectedAlbumGroup, selectedMapGroup, isScrollingUp) {
             val isDetailActive = selectedTimelineGroup != null || selectedAlbumGroup != null || selectedMapGroup != null
             !isDetailActive && isScrollingUp
@@ -366,6 +367,7 @@ fun MainNavigationContent(
                 onRouteSelected = onRouteSelected
             )
         }
+        */
 
     }
 }

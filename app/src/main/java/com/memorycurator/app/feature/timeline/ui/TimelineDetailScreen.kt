@@ -238,6 +238,7 @@ fun TimelineDetailScreen(
         title = group.title,
         subtitle = "${activePhotos.size} photos",
         selectedRoute = BottomNavItem.Timeline.route,
+        showBottomBar = !isSelectionMode,
         listState = listState,
         topActions = {
             if (isSelectionMode) {
@@ -371,9 +372,18 @@ fun TimelineDetailScreen(
                             modifier = Modifier.fillMaxSize(),
                             state = listState,
                             topPadding = topPadding,
+                            isSelectionMode = isSelectionMode,
+                            selectedIds = selectedIds,
+                            onPhotoSelectionToggle = { id -> viewModel?.togglePhotoSelection(id) },
+                            onSelectPhotos = { ids -> viewModel?.selectSectionIds(ids) },
+                            onDeselectPhotos = { ids -> viewModel?.toggleSectionSelection(ids) },
                             onPhotoClick = { clickedItem, allList ->
-                                viewerSourceList = allList
-                                selectedIndex = allList.indexOfFirst { it.photo.id == clickedItem.photo.id }.coerceAtLeast(0)
+                                if (isSelectionMode) {
+                                    viewModel?.togglePhotoSelection(clickedItem.photo.id)
+                                } else {
+                                    viewerSourceList = allList
+                                    selectedIndex = allList.indexOfFirst { it.photo.id == clickedItem.photo.id }.coerceAtLeast(0)
+                                }
                             }
                         )
                     } else {

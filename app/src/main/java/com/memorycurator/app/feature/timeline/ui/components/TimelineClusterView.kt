@@ -1,18 +1,27 @@
 package com.memorycurator.app.feature.timeline.ui.components
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -29,6 +38,7 @@ import com.memorycurator.app.core.ai.CuratedResult
 import com.memorycurator.app.data.media.MediaPhoto
 import com.memorycurator.app.ui.components.App3DCard
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun TimelineClusterView(
     results: List<CuratedResult>,
@@ -36,14 +46,17 @@ fun TimelineClusterView(
     onPhotoClick: (CuratedResult, List<CuratedResult>) -> Unit,
     modifier: Modifier = Modifier,
     state: LazyListState = rememberLazyListState(),
-    topPadding: Dp = 220.dp
+    topPadding: Dp = 220.dp,
+    isSelectionMode: Boolean = false,
+    selectedIds: Set<Long> = emptySet(),
+    onPhotoSelectionToggle: (Long) -> Unit = {},
+    onSelectPhotos: (List<Long>) -> Unit = {},
+    onDeselectPhotos: (List<Long>) -> Unit = {}
 ) {
-    // Reactive filtering of analyzed results
     val analyzedResults = remember(results) {
         results.filter { it.score != -1f }
     }
 
-    // Cluster results by clusterId or by 10-minute time intervals
     val clusters = remember(results, analyzedResults) {
         val groupedMap = mutableMapOf<String, MutableList<CuratedResult>>()
 
@@ -53,7 +66,6 @@ fun TimelineClusterView(
         }
 
         groupedMap.values.mapIndexed { idx, list ->
-            // Sort cluster so all isBestTake == true photos come first (sorted by score)
             val sortedCluster = list.sortedWith(
                 compareByDescending<CuratedResult> { it.isBestTake }
                     .thenByDescending { it.score }
@@ -79,6 +91,11 @@ fun TimelineClusterView(
             ClusterGlassCard(
                 cluster = cluster,
                 isEven = index % 2 == 0,
+                isSelectionMode = isSelectionMode,
+                selectedIds = selectedIds,
+                onPhotoSelectionToggle = onPhotoSelectionToggle,
+                onSelectPhotos = onSelectPhotos,
+                onDeselectPhotos = onDeselectPhotos,
                 onPhotoClick = { clickedItem ->
                     onPhotoClick(clickedItem, analyzedResults)
                 }
@@ -94,28 +111,145 @@ private data class ClusterGroup(
     val allClusterPhotos: List<CuratedResult>
 )
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ClusterGlassCard(
     cluster: ClusterGroup,
     isEven: Boolean = true,
+    isSelectionMode: Boolean,
+    selectedIds: Set<Long>,
+    onPhotoSelectionToggle: (Long) -> Unit,
+    onSelectPhotos: (List<Long>) -> Unit,
+    onDeselectPhotos: (List<Long>) -> Unit,
     onPhotoClick: (CuratedResult) -> Unit
 ) {
-    App3DCard(isEven = isEven) {
-        PassportCollageContent(
-            bestTake = cluster.bestTake,
-            reviewPhotos = cluster.reviewPhotos,
-            onPhotoClick = onPhotoClick
-        )
+    var showContextMenu by remember { mutableStateOf(false) }
+
+    // Strictly enforce !isBestTake and exclude bestTake ID to prevent skipping wrong items
+    val allRejects = remember(cluster) {
+        cluster.allClusterPhotos
+            .filter { !it.isBestTake && it.photo.id != cluster.bestTake.photo.id }
+            .map { it.photo.id }
+    }
+    val allClusterIds = remember(cluster) {
+        cluster.allClusterPhotos.map { it.photo.id }
+    }
+
+    val allRejectsSelected = remember(selectedIds, allRejects) {
+        allRejects.isNotEmpty() && allRejects.all { selectedIds.contains(it) }
+    }
+    val someRejectsSelected = remember(selectedIds, allRejects) {
+        allRejects.any { selectedIds.contains(it) } && !allRejectsSelected
+    }
+
+    val pillText = when {
+        allRejectsSelected -> "DESELECT REJECTS"
+        someRejectsSelected -> "PARTIALLY SELECTED"
+        else -> "SELECT REJECTS"
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .combinedClickable(
+                onClick = {},
+                onLongClick = { showContextMenu = true }
+            )
+    ) {
+        App3DCard(isEven = isEven) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                // Minimalist Top Action Row with Borderless Select Rejects Pill
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 2.dp, vertical = 0.dp),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Surface(
+                        onClick = {
+                            if (allRejectsSelected) {
+                                onDeselectPhotos(allRejects)
+                            } else {
+                                onSelectPhotos(allRejects)
+                            }
+                        },
+                        shape = RoundedCornerShape(8.dp),
+                        color = if (allRejectsSelected) Color(0xFFE0E0E0) else Color(0xFFE8F5E9),
+                        shadowElevation = 1.dp
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.AutoAwesome,
+                                contentDescription = null,
+                                tint = if (allRejectsSelected) Color(0xFF555560) else Color(0xFF2E7D32),
+                                modifier = Modifier.size(10.dp)
+                            )
+                            Spacer(modifier = Modifier.width(3.dp))
+                            Text(
+                                text = pillText,
+                                color = if (allRejectsSelected) Color(0xFF555560) else Color(0xFF2E7D32),
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 0.3.sp
+                            )
+                        }
+                    }
+                }
+
+                PassportCollageContent(
+                    clusterGroup = cluster,
+                    isSelectionMode = isSelectionMode,
+                    selectedIds = selectedIds,
+                    onPhotoSelectionToggle = onPhotoSelectionToggle,
+                    onPhotoClick = onPhotoClick
+                )
+            }
+        }
+
+        // Context Menu
+        DropdownMenu(
+            expanded = showContextMenu,
+            onDismissRequest = { showContextMenu = false },
+            modifier = Modifier.background(Color.White)
+        ) {
+            DropdownMenuItem(
+                text = { Text("Select All in Moment", color = Color(0xFF111115)) },
+                onClick = {
+                    showContextMenu = false
+                    onSelectPhotos(allClusterIds)
+                }
+            )
+            DropdownMenuItem(
+                text = { Text("Select Rejects Only (Protect Best Take)", color = Color(0xFF111115)) },
+                onClick = {
+                    showContextMenu = false
+                    onSelectPhotos(allRejects)
+                }
+            )
+            DropdownMenuItem(
+                text = { Text("Deselect Moment", color = Color(0xFF111115)) },
+                onClick = {
+                    showContextMenu = false
+                    onDeselectPhotos(allClusterIds)
+                }
+            )
+        }
     }
 }
 
 @Composable
 private fun PassportCollageContent(
-    bestTake: CuratedResult,
-    reviewPhotos: List<CuratedResult>,
+    clusterGroup: ClusterGroup,
+    isSelectionMode: Boolean,
+    selectedIds: Set<Long>,
+    onPhotoSelectionToggle: (Long) -> Unit,
     onPhotoClick: (CuratedResult) -> Unit
 ) {
-    val allPhotos = listOf(bestTake) + reviewPhotos
+    val allPhotos = listOf(clusterGroup.bestTake) + clusterGroup.reviewPhotos
     val chunkedRows = remember(allPhotos) { allPhotos.chunked(3) }
 
     Column(
@@ -132,10 +266,13 @@ private fun PassportCollageContent(
                     ClusterPhotoItem(
                         result = photoResult,
                         isBestTake = photoResult.isBestTake,
+                        isSelected = selectedIds.contains(photoResult.photo.id),
+                        isSelectionMode = isSelectionMode,
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxHeight(),
-                        onClick = { onPhotoClick(photoResult) }
+                        onClick = { onPhotoClick(photoResult) },
+                        onLongClick = { onPhotoSelectionToggle(photoResult.photo.id) }
                     )
                 }
                 repeat(3 - rowPhotos.size) {
@@ -150,8 +287,11 @@ private fun PassportCollageContent(
 private fun ClusterPhotoItem(
     result: CuratedResult,
     isBestTake: Boolean,
+    isSelected: Boolean,
+    isSelectionMode: Boolean,
     modifier: Modifier = Modifier,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    onLongClick: () -> Unit
 ) {
     val context = LocalContext.current
     val imageRequest = remember(result.photo.contentUri, result.photo.dateModified) {
@@ -173,7 +313,10 @@ private fun ClusterPhotoItem(
                 color = if (isBestTake) bestTakeGreen else Color(0xFFCCCCCC),
                 shape = RoundedCornerShape(10.dp)
             )
-            .clickable { onClick() }
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = onLongClick
+            )
     ) {
         AsyncImage(
             model = imageRequest,
@@ -182,7 +325,7 @@ private fun ClusterPhotoItem(
             modifier = Modifier.fillMaxSize()
         )
 
-        // Score Badge (out of 100)
+        // Score Badge (Top Left)
         if (scoreInt != -1 || isBestTake) {
             Surface(
                 modifier = Modifier
@@ -211,6 +354,33 @@ private fun ClusterPhotoItem(
                             fontWeight = FontWeight.Bold
                         )
                     }
+                }
+            }
+        }
+
+        // Selection Overlay & Checkmark (Top Right)
+        if (isSelectionMode) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(if (isSelected) Color.White.copy(alpha = 0.25f) else Color.Transparent)
+            )
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(6.dp)
+                    .size(22.dp)
+                    .background(if (isSelected) Color.White else Color.Black.copy(alpha = 0.3f), CircleShape)
+                    .border(1.dp, Color.White, CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                if (isSelected) {
+                    Icon(
+                        imageVector = Icons.Default.Check,
+                        contentDescription = "Selected",
+                        tint = Color.Black,
+                        modifier = Modifier.size(14.dp)
+                    )
                 }
             }
         }

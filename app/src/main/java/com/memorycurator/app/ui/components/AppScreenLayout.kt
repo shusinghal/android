@@ -37,6 +37,7 @@ fun AppScreenLayout(
     subtitle: String? = null,
     topActions: @Composable RowScope.() -> Unit = {},
     showFloatingActions: Boolean = true,
+    showBottomBar: Boolean = true,
     selectedRoute: String = "timeline",
     onRouteSelected: (String) -> Unit = {},
     listState: LazyListState? = null,
@@ -198,17 +199,18 @@ fun AppScreenLayout(
         }
 
         // 5. Floating AppBottomBar
-//        AnimatedVisibility(
-//            visible = isScrollingUp,
-//            enter = slideInVertically { it } + fadeIn(),
-//            exit = slideOutVertically { it } + fadeOut(),
-//            modifier = Modifier.align(Alignment.BottomCenter)
-//        ) {
-//            AppBottomBar(
-//                selectedRoute = selectedRoute,
-//                onRouteSelected = onRouteSelected
-//            )
-//        }
+        val isBottomBarVisible = isScrollingUp && showBottomBar
+        AnimatedVisibility(
+            visible = isBottomBarVisible,
+            enter = slideInVertically { it } + fadeIn(),
+            exit = slideOutVertically { it } + fadeOut(),
+            modifier = Modifier.align(Alignment.BottomCenter)
+        ) {
+            AppBottomBar(
+                selectedRoute = selectedRoute,
+                onRouteSelected = onRouteSelected
+            )
+        }
     }
 }
 
