@@ -783,6 +783,7 @@ fun AICurationScreenPreview() {
                 override suspend fun deleteById(id: Long) {}
                 override suspend fun deleteByIds(ids: List<Long>) {}
                 override suspend fun deleteMissingIds(scannedIds: Set<Long>) {}
+                override suspend fun deleteAllNonVideoMedia() {}
                 override suspend fun deleteByUri(uri: String) {}
                 override suspend fun insertOrIgnorePreservingAI(media: List<com.memorycurator.app.data.local.MediaEntity>) {}
                 override suspend fun insertOrUpdateSingle(entity: com.memorycurator.app.data.local.MediaEntity) {}
