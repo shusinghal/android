@@ -324,10 +324,11 @@ class ImageCuratorImpl : ImageCurator {
 
     private fun computeBackgroundSignature(bitmap: Bitmap, subjectBounds: Rect?): FloatArray {
         val hsvHist = FloatArray(32); val w = bitmap.width; val h = bitmap.height; val skip = 10
+        val hsv = FloatArray(3)
         var count = 0
         for (y in 0 until h step skip) for (x in 0 until w step skip) {
             if (subjectBounds != null && subjectBounds.contains(x, y)) continue
-            val p = bitmap.getPixel(x, y); val hsv = FloatArray(3); Color.colorToHSV(p, hsv)
+            val p = bitmap.getPixel(x, y); Color.colorToHSV(p, hsv)
             hsvHist[(hsv[0]/360f*15).toInt().coerceIn(0,15)]++
             hsvHist[16+(hsv[1]*7).toInt().coerceIn(0,7)]++
             hsvHist[24+(hsv[2]*7).toInt().coerceIn(0,7)]++
@@ -338,24 +339,56 @@ class ImageCuratorImpl : ImageCurator {
     }
 
     private fun calculateTechnicalMetrics(bitmap: Bitmap, subject: SubjectAnalysis): TechnicalMetrics {
-        val w = bitmap.width; val h = bitmap.height
-        val pixels = IntArray(w * h); bitmap.getPixels(pixels, 0, w, 0, 0, w, h)
-        var clipped = 0; var crushed = 0
-        for (p in pixels) {
-            val r = (p shr 16) and 0xFF; val g = (p shr 8) and 0xFF; val b = p and 0xFF
-            if (r > 250 && g > 250 && b > 250) clipped++
-            if (r < 6 && g < 6 && b < 6) crushed++
+        val w = bitmap.width
+        val h = bitmap.height
+        val exposureStep = sqrt((w.toDouble() * h / 1000.0)).toInt().coerceAtLeast(1)
+        var clipped = 0
+        var crushed = 0
+        var exposureSamples = 0
+
+        for (y in 0 until h step exposureStep) {
+            for (x in 0 until w step exposureStep) {
+                val p = bitmap.getPixel(x, y)
+                val r = (p shr 16) and 0xFF
+                val g = (p shr 8) and 0xFF
+                val b = p and 0xFF
+                if (r > 250 && g > 250 && b > 250) clipped++
+                if (r < 6 && g < 6 && b < 6) crushed++
+                exposureSamples++
+            }
         }
-        val exp = (1.0f - (clipped.toFloat()/pixels.size * 2f + crushed.toFloat()/pixels.size * 1.2f)).coerceIn(0f, 1f)
-        val b = subject.bounds ?: Rect(0, 0, w, h)
-        val s = Rect(max(1, b.left), max(1, b.top), min(w-2, b.right), min(h-2, b.bottom))
-        var lapVar = 0.0; var samples = 0
-        for (y in s.top until s.bottom step 4) for (x in s.left until s.right step 4) {
-            val i = y * w + x; val lum = getLuminance(pixels[i])
-            lapVar += (getLuminance(pixels[i-1]) + getLuminance(pixels[i+1]) + getLuminance(pixels[i-w]) + getLuminance(pixels[i+w]) - 4 * lum).pow(2)
-            samples++
+
+        val exp = if (exposureSamples > 0) {
+            (1.0f - (clipped.toFloat() / exposureSamples * 2f +
+                crushed.toFloat() / exposureSamples * 1.2f)).coerceIn(0f, 1f)
+        } else 0.5f
+
+        val bounds = subject.bounds ?: Rect(0, 0, w, h)
+        val left = max(1, bounds.left)
+        val top = max(1, bounds.top)
+        val right = min(w - 1, bounds.right)
+        val bottom = min(h - 1, bounds.bottom)
+        val sharpnessStep = max(4, sqrt((w.toDouble() * h / 30000.0)).toInt())
+        var lapVar = 0.0
+        var samples = 0
+
+        if (right > left && bottom > top) {
+            for (y in top until bottom step sharpnessStep) {
+                for (x in left until right step sharpnessStep) {
+                    val lum = getLuminance(bitmap.getPixel(x, y))
+                    val laplacian =
+                        getLuminance(bitmap.getPixel(x - 1, y)) +
+                        getLuminance(bitmap.getPixel(x + 1, y)) +
+                        getLuminance(bitmap.getPixel(x, y - 1)) +
+                        getLuminance(bitmap.getPixel(x, y + 1)) - 4f * lum
+                    lapVar += laplacian * laplacian
+                    samples++
+                }
+            }
         }
-        return TechnicalMetrics(if (samples > 0) ((lapVar / samples) * 1000f).toFloat().coerceIn(0f, 1f) else 0.5f, exp, 0f, 0f)
+
+        val sharpness = if (samples > 0) ((lapVar / samples) * 1000.0).toFloat().coerceIn(0f, 1f) else 0.5f
+        return TechnicalMetrics(sharpness, exp, 0f, 0f)
     }
 
     private fun loadOrientedBitmap(context: Context, uri: Uri, maxW: Int, maxH: Int): Bitmap {
