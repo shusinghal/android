@@ -144,7 +144,7 @@ class MediaIndexer(
     private suspend fun restoreAiMetadata() = withContext(Dispatchers.IO) {
         Log.d(TAG, "Starting background AI metadata restoration pass...")
         // Get all photos that haven't been "restored" yet
-        val allMedia = mediaDao.getAllMediaSync().filter { it.aiScore == -1f }
+        val allMedia = mediaDao.getAllMediaSync().filter { it.aiScore == -1f && it.mimeType?.startsWith("image/") != false }
         var restoredCount = 0
 
         allMedia.chunked(20).forEach { batch ->
