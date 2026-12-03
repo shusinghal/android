@@ -28,18 +28,20 @@ class SegmentationEngine {
         return try {
             val image = InputImage.fromBitmap(bitmap, 0)
             val mask = segmenter.process(image).await()
-            val maskBuffer = mask.buffer
+            val maskBuffer = mask.buffer.asFloatBuffer()
             val maskWidth = mask.width
             val maskHeight = mask.height
 
             var foregroundPixels = 0
             var edgePixels = 0
+            var totalSamples = 0
             
             // Analyze a downsampled grid for performance
             val step = 4
             for (y in 0 until maskHeight step step) {
                 for (x in 0 until maskWidth step step) {
                     val confidence = maskBuffer.get(y * maskWidth + x)
+                    totalSamples++
                     if (confidence > 0.5f) {
                         foregroundPixels++
                     }
@@ -50,9 +52,9 @@ class SegmentationEngine {
                 }
             }
 
-            val totalSamples = (maskWidth / step) * (maskHeight / step)
-            val prominence = foregroundPixels.toFloat() / totalSamples
-            val clutter = (edgePixels.toFloat() / totalSamples) * 10f // Scale up for sensitivity
+            val sampleCount = totalSamples.coerceAtLeast(1)
+            val prominence = foregroundPixels.toFloat() / sampleCount
+            val clutter = (edgePixels.toFloat() / sampleCount) * 10f // Scale up for sensitivity
 
             SegmentationResult(
                 subjectSharpness = 1.0f, // Placeholder for specific texture analysis
