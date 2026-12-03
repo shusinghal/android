@@ -238,7 +238,20 @@ class ImageCuratorImpl : ImageCurator {
                 // Clustering Rule: High Affinity groups them
                 if (calculateDisentangledAffinity(m1, m2, timeDiff, isDeep) >= 0.62f) {
                     val rI = find(i); val rJ = find(j)
-                    if (rI != rJ) dsu[rI] = rJ
+                    if (rI != rJ) {
+                        // Complete-link guard: weak similarity chains cannot merge dissimilar endpoints.
+                        val left = sorted.indices.filter { find(it) == rI }
+                        val right = sorted.indices.filter { find(it) == rJ }
+                        val compatible = left.all { li ->
+                            right.all { ri ->
+                                val a = cache[sorted[li].photo.id]
+                                val b = cache[sorted[ri].photo.id]
+                                a != null && b != null &&
+                                    calculateDisentangledAffinity(a, b, abs(a.dateTaken - b.dateTaken), isDeep) >= 0.62f
+                            }
+                        }
+                        if (compatible) dsu[rI] = rJ
+                    }
                 }
             }
         }
@@ -248,7 +261,8 @@ class ImageCuratorImpl : ImageCurator {
 
         return clusters.values.flatMap { items ->
             if (items.size == 1) return@flatMap items
-            val best = items.maxByOrNull { it.score }
+            val eligible = items.filter { it.rejectionReason == RejectionReason.NONE }
+            val best = eligible.maxByOrNull { it.score }
             val cid = "cluster_${items.first().photo.id}"
             items.map { it.copy(clusterId = cid, isBestTake = it == best && it.score >= 0.58f,
                 rejectionReason = if (it != best && it.rejectionReason == RejectionReason.NONE) RejectionReason.DUPLICATE else it.rejectionReason) }
