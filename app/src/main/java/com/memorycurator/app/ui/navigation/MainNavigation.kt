@@ -350,9 +350,10 @@ fun MainNavigationContent(
 //                )
 //        )
 
-        // Floating AppBottomBar pinned at Alignment.BottomCenter (Identical to CurationViewerScreen floating layer)
-        val showBottomBar = remember(selectedRoute, selectedTimelineGroup, isScrollingUp) {
-            selectedRoute != "timeline" || selectedTimelineGroup == null || isScrollingUp
+        // Floating AppBottomBar pinned at Alignment.BottomCenter (hidden when viewing detail screens)
+        val showBottomBar = remember(selectedRoute, selectedTimelineGroup, selectedAlbumGroup, selectedMapGroup, isScrollingUp) {
+            val isDetailActive = selectedTimelineGroup != null || selectedAlbumGroup != null || selectedMapGroup != null
+            !isDetailActive && isScrollingUp
         }
         AnimatedVisibility(
             visible = showBottomBar,

@@ -37,7 +37,8 @@ class MediaIndexer(
             MediaStore.Files.FileColumns.WIDTH,
             MediaStore.Files.FileColumns.HEIGHT,
             MediaStore.Files.FileColumns.SIZE,
-            MediaStore.Files.FileColumns.MEDIA_TYPE
+            MediaStore.Files.FileColumns.MEDIA_TYPE,
+            "is_favorite"
         )
 
         val selection = "${MediaStore.Files.FileColumns.MEDIA_TYPE} = ?"
@@ -66,6 +67,7 @@ class MediaIndexer(
             val heightCol = cursor.getColumnIndexOrThrow(MediaStore.Files.FileColumns.HEIGHT)
             val sizeCol = cursor.getColumnIndexOrThrow(MediaStore.Files.FileColumns.SIZE)
             val typeCol = cursor.getColumnIndexOrThrow(MediaStore.Files.FileColumns.MEDIA_TYPE)
+            val favCol = cursor.getColumnIndex("is_favorite")
 
             var count = 0
             while (cursor.moveToNext()) {
@@ -81,6 +83,7 @@ class MediaIndexer(
                 val baseUri = if (isVideo) MediaStore.Video.Media.EXTERNAL_CONTENT_URI 
                              else MediaStore.Images.Media.EXTERNAL_CONTENT_URI
                 val contentUri = ContentUris.withAppendedId(baseUri, id).toString()
+                val isFavorite = if (favCol != -1) cursor.getInt(favCol) == 1 else false
 
                 val entity = MediaEntity(
                     id = id,
@@ -100,7 +103,8 @@ class MediaIndexer(
                     rejectionReason = null,
                     clusterId = null,
                     isManuallyModified = false,
-                    isArchived = false
+                    isArchived = false,
+                    isFavorite = isFavorite
                 )
 
                 batchList.add(entity)
@@ -247,7 +251,8 @@ class MediaIndexer(
             MediaStore.Files.FileColumns.WIDTH,
             MediaStore.Files.FileColumns.HEIGHT,
             MediaStore.Files.FileColumns.SIZE,
-            MediaStore.Files.FileColumns.MEDIA_TYPE
+            MediaStore.Files.FileColumns.MEDIA_TYPE,
+            "is_favorite"
         )
 
         try {

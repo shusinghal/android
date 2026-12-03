@@ -77,6 +77,9 @@ interface MediaDao {
     @Query("UPDATE media SET uri = :newUri WHERE id = :id")
     suspend fun updateMediaUri(id: Long, newUri: String)
 
+    @Query("UPDATE media SET isFavorite = :isFavorite WHERE id IN (:ids)")
+    suspend fun updateFavoriteStatus(ids: List<Long>, isFavorite: Boolean)
+
     @Delete
     suspend fun delete(entity: MediaEntity)
 
@@ -130,7 +133,6 @@ interface MediaDao {
     @Transaction
     suspend fun insertOrIgnorePreservingAI(media: List<MediaEntity>) {
         if (media.isEmpty()) return
-        // Fetch all existing IDs in a single query — avoids N+1 SELECT per item.
         val existingIds = getAllIds().toHashSet()
         val toInsert = media.filter { it.id !in existingIds }
         val toUpdate = media.filter { it.id in existingIds }
@@ -139,7 +141,7 @@ interface MediaDao {
             updateSystemMetadata(
                 item.id, item.uri, item.bucketId, item.folderName,
                 item.dateTaken, item.dateModified, item.mimeType,
-                item.width, item.height, item.size
+                item.width, item.height, item.size, item.isFavorite
             )
         }
     }
@@ -153,7 +155,7 @@ interface MediaDao {
             updateSystemMetadata(
                 entity.id, entity.uri, entity.bucketId, entity.folderName,
                 entity.dateTaken, entity.dateModified, entity.mimeType,
-                entity.width, entity.height, entity.size
+                entity.width, entity.height, entity.size, entity.isFavorite
             )
         }
     }
@@ -162,12 +164,13 @@ interface MediaDao {
         UPDATE media SET 
             uri = :uri, bucketId = :bucketId, folderName = :folderName, 
             dateTaken = :dateTaken, dateModified = :dateModified, 
-            mimeType = :mimeType, width = :width, height = :height, size = :size 
+            mimeType = :mimeType, width = :width, height = :height, size = :size,
+            isFavorite = :isFavorite
         WHERE id = :id
     """)
     suspend fun updateSystemMetadata(
         id: Long, uri: String, bucketId: String?, folderName: String?,
         dateTaken: Long, dateModified: Long, mimeType: String?,
-        width: Int, height: Int, size: Long
+        width: Int, height: Int, size: Long, isFavorite: Boolean
     )
 }

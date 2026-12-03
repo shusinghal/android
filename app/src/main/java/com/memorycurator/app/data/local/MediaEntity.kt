@@ -5,7 +5,6 @@ import androidx.room.PrimaryKey
 
 @Entity(tableName = "media")
 data class MediaEntity(
-
     @PrimaryKey
     val id: Long,
 
@@ -40,7 +39,9 @@ data class MediaEntity(
     val originalFolderName: String? = null,
     val isArchived: Boolean = false,
 
-    // NEW: Detailed AI Metadata for debugging/testing
+    // Detailed AI Metadata
     val aiDescription: String? = null,
-    val mainFaceCount: Int = 0
+    val mainFaceCount: Int = 0,
+
+    val isFavorite: Boolean = false
 )

@@ -31,6 +31,7 @@ import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Print
@@ -739,14 +740,6 @@ fun CurationViewerScreen(
                             modifier = Modifier.background(Color(0xFF2C2C2E))
                         ) {
                             DropdownMenuItem(
-                                text = { Text("Favorite", color = Color.White) },
-                                leadingIcon = { Icon(Icons.Default.FavoriteBorder, null, tint = Color.White) },
-                                onClick = {
-                                    showMenu = false
-                                    activeItem?.let { onFavorite(it) }
-                                }
-                            )
-                            DropdownMenuItem(
                                 text = { Text("Share", color = Color.White) },
                                 leadingIcon = { Icon(Icons.Default.Share, null, tint = Color.White) },
                                 onClick = {
@@ -829,20 +822,7 @@ fun CurationViewerScreen(
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        // 1. Favorite
-                        IconButton(
-                            onClick = { activeItem?.let { onFavorite(it) } },
-                            modifier = Modifier.size(36.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.FavoriteBorder,
-                                contentDescription = "Favorite",
-                                tint = Color.White,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-
-                        // 2. Share
+                        // 1. Share
                         IconButton(
                             onClick = { activeItem?.let { navigator.share(context, listOf(it.photo)) } },
                             modifier = Modifier.size(36.dp)

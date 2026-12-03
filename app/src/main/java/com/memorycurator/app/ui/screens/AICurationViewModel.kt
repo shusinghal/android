@@ -175,7 +175,9 @@ class AICurationViewModel(
     fun deleteSelected() {
         val idsToDelete = _selectedIds.value.toList()
         if (idsToDelete.isNotEmpty()) {
-            deletePhotos(idsToDelete, appContext)
+            viewModelScope.launch(Dispatchers.IO) {
+                repository.deleteMediaFromDb(idsToDelete)
+            }
             toggleSelectionMode(false)
         }
     }

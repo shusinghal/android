@@ -37,6 +37,7 @@ import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Print
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Wallpaper
 import androidx.compose.material.icons.filled.GridView
@@ -249,54 +250,46 @@ fun TimelineDetailScreen(
                         tint = Color(0xFF111115)
                     )
                 }
-                IconButton(
-                    onClick = {
-                        val photos = activePhotos.filter { it.id in selectedIds }
-                        navigator.share(context, photos)
-                    },
-                    enabled = selectedIds.isNotEmpty()
-                ) {
-                    Icon(
-                        Icons.Default.Share,
-                        "Share",
-                        tint = if (selectedIds.isNotEmpty()) Color(0xFF111115) else Color(0xFF111115).copy(alpha = 0.4f)
-                    )
-                }
             } else {
                 if (isBestTakesActive && analysisResults.isNotEmpty()) {
-                    TextButton(
+                    Surface(
                         onClick = {
                             isBestTakesActive = false
                             viewModel?.resetCuration(group.photos)
                         },
-                        modifier = Modifier.height(38.dp),
-                        shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.textButtonColors(
-                            containerColor = Color.White.copy(alpha = 0.72f),
-                            contentColor = Color(0xFF1C1C1E)
-                        ),
-                        border = BorderStroke(0.8.dp, Color.Black.copy(alpha = 0.08f)),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp)
+                        shape = RoundedCornerShape(10.dp),
+                        color = Color.White,
+                        shadowElevation = 3.dp,
+                        border = BorderStroke(0.8.dp, Color(0xFFDCDCE0))
                     ) {
                         Text(
                             text = "Reset",
+                            color = Color(0xFF111115),
                             fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                         )
                     }
                 }
 
-                IconButton(onClick = { isClusterView = !isClusterView },
-                    modifier = Modifier
-                        .size(40.dp)
-                        .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.68f))
-                        .border(0.8.dp, Color.Black.copy(alpha = 0.08f), CircleShape)) {
-                    Icon(
-                        imageVector = if (isClusterView) Icons.Default.GridView else Icons.Default.ViewAgenda,
-                        contentDescription = if (isClusterView) "Grid View" else "Cluster View",
-                        tint = Color(0xFF111115)
-                    )
+                Surface(
+                    onClick = { isClusterView = !isClusterView },
+                    shape = RoundedCornerShape(10.dp),
+                    color = Color.White,
+                    shadowElevation = 3.dp,
+                    border = BorderStroke(0.8.dp, Color(0xFFDCDCE0))
+                ) {
+                    Box(
+                        modifier = Modifier.padding(6.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = if (isClusterView) Icons.Default.GridView else Icons.Default.ViewAgenda,
+                            contentDescription = if (isClusterView) "Grid View" else "Cluster View",
+                            tint = Color(0xFF111115),
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
                 }
 
                 if (!isBestTakesActive || analysisResults.isEmpty() || notAnalyzed.isNotEmpty()) {
@@ -305,48 +298,47 @@ fun TimelineDetailScreen(
                             isBestTakesActive = true
                             viewModel?.filterBestTakes(context, group.photos)
                         },
-                        modifier = Modifier.height(38.dp),
-                        shape = RoundedCornerShape(12.dp),
-                        color = Color.White.copy(alpha = 0.72f),
-                        border = BorderStroke(0.8.dp, Color.Black.copy(alpha = 0.08f))
+                        shape = RoundedCornerShape(10.dp),
+                        color = Color(0xFFE8F5E9),
+                        shadowElevation = 3.dp,
+                        border = BorderStroke(0.8.dp, Color(0xFF81C784))
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 12.dp),
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Icon(
                                 imageVector = Icons.Default.AutoAwesome,
                                 contentDescription = null,
-                                tint = Color(0xFF1C1C1E),
-                                modifier = Modifier.size(15.dp)
+                                tint = Color(0xFF2E7D32),
+                                modifier = Modifier.size(13.dp)
                             )
-                            Spacer(modifier = Modifier.width(6.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
                             Text(
-                                text = "Best Takes",
-                                color = Color(0xFF1C1C1E),
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.SemiBold
+                                text = "FIND BEST TAKES",
+                                color = Color(0xFF2E7D32),
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 0.3.sp
                             )
                         }
                     }
                 }
 
                 if (isBestTakesActive && analysisResults.isNotEmpty() && isPhysicalEnabled && isDirty) {
-                    TextButton(
+                    Surface(
                         onClick = { viewModel?.syncAllToExif(context) },
-                        modifier = Modifier.height(40.dp),
-                        shape = CircleShape,
-                        colors = ButtonDefaults.textButtonColors(
-                            containerColor = Color.White.copy(alpha = 0.68f),
-                            contentColor = MaterialTheme.colorScheme.primary
-                        ),
-                        border = BorderStroke(0.8.dp, Color.Black.copy(alpha = 0.08f)),
-                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp)
+                        shape = RoundedCornerShape(10.dp),
+                        color = Color(0xFFE8F5E9),
+                        shadowElevation = 3.dp,
+                        border = BorderStroke(0.8.dp, Color(0xFF81C784))
                     ) {
                         Text(
                             text = "Save",
+                            color = Color(0xFF2E7D32),
+                            fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Color(0xFF1C1C1E)
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                         )
                     }
                 }
@@ -550,26 +542,27 @@ fun TimelineDetailScreen(
                                                                 onClick = {
                                                                     viewModel?.filterBestTakes(context, unanalyzedPhotos)
                                                                 },
-                                                                shape = RoundedCornerShape(14.dp),
-                                                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.2f),
-                                                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f))
+                                                                shape = RoundedCornerShape(8.dp),
+                                                                color = Color(0xFFE8F5E9),
+                                                                border = BorderStroke(0.8.dp, Color(0xFF81C784))
                                                             ) {
                                                                 Row(
-                                                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
                                                                     verticalAlignment = Alignment.CenterVertically
                                                                 ) {
                                                                     Icon(
                                                                         imageVector = Icons.Default.AutoAwesome,
                                                                         contentDescription = "Best Takes",
-                                                                        tint = MaterialTheme.colorScheme.primary,
-                                                                        modifier = Modifier.size(13.dp)
+                                                                        tint = Color(0xFF2E7D32),
+                                                                        modifier = Modifier.size(11.dp)
                                                                     )
-                                                                    Spacer(Modifier.width(4.dp))
+                                                                    Spacer(Modifier.width(3.dp))
                                                                     Text(
                                                                         text = "Best Takes",
-                                                                        color = MaterialTheme.colorScheme.primary,
-                                                                        fontSize = 11.sp,
-                                                                        fontWeight = FontWeight.Bold
+                                                                        color = Color(0xFF2E7D32),
+                                                                        fontSize = 9.sp,
+                                                                        fontWeight = FontWeight.Bold,
+                                                                        letterSpacing = 0.3.sp
                                                                     )
                                                                 }
                                                             }
@@ -658,6 +651,108 @@ fun TimelineDetailScreen(
                                     }
                                 }
                             }
+                        }
+                    }
+                }
+            }
+
+            // Floating Quick-Access Selection Toolbar (CurationViewer style)
+            AnimatedVisibility(
+                visible = isSelectionMode,
+                enter = slideInVertically { it } + fadeIn(),
+                exit = slideOutVertically { it } + fadeOut(),
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 16.dp)
+                    .navigationBarsPadding()
+            ) {
+                val selectedPhotos = remember(selectedIds, activePhotos) {
+                    activePhotos.filter { it.id in selectedIds }
+                }
+
+                Surface(
+                    color = Color.Black.copy(alpha = 0.85f),
+                    shape = RoundedCornerShape(24.dp),
+                    shadowElevation = 10.dp,
+                    border = BorderStroke(0.8.dp, Color.White.copy(alpha = 0.25f))
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
+                            .drawWithCache {
+                                onDrawWithContent {
+                                    drawContent()
+                                    drawRect(
+                                        color = Color.White.copy(alpha = 0.08f),
+                                        blendMode = BlendMode.Overlay
+                                    )
+                                }
+                            }
+                            .padding(horizontal = 16.dp, vertical = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        // Selected Count Badge
+                        Text(
+                            text = "${selectedIds.size} Selected",
+                            color = Color.White,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(end = 4.dp)
+                        )
+
+                        // Share Button
+                        IconButton(
+                            onClick = {
+                                navigator.share(context, selectedPhotos)
+                            },
+                            enabled = selectedIds.isNotEmpty()
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Share,
+                                contentDescription = "Share",
+                                tint = if (selectedIds.isNotEmpty()) Color.White else Color.White.copy(alpha = 0.4f),
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+
+                        // Edit Button (if 1 item selected)
+                        if (selectedIds.size == 1) {
+                            IconButton(
+                                onClick = {
+                                    try {
+                                        val photo = selectedPhotos.firstOrNull()
+                                        if (photo != null) {
+                                            val intent = navigator.getEditIntent(context, photo)
+                                            editLauncher.launch(intent)
+                                        }
+                                    } catch (e: Exception) {
+                                        e.printStackTrace()
+                                    }
+                                }
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Edit,
+                                    contentDescription = "Edit",
+                                    tint = Color.White,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                        }
+
+                        // Delete Button (Red error tint)
+                        IconButton(
+                            onClick = {
+                                requestTrash(selectedPhotos.map { it.contentUri })
+                            },
+                            enabled = selectedIds.isNotEmpty()
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Delete,
+                                contentDescription = "Delete",
+                                tint = if (selectedIds.isNotEmpty()) Color(0xFFFF5252) else Color.White.copy(alpha = 0.4f),
+                                modifier = Modifier.size(20.dp)
+                            )
                         }
                     }
                 }

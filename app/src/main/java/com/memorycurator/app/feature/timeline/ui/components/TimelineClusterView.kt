@@ -16,11 +16,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -31,6 +27,7 @@ import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.memorycurator.app.core.ai.CuratedResult
 import com.memorycurator.app.data.media.MediaPhoto
+import com.memorycurator.app.ui.components.App3DCard
 
 @Composable
 fun TimelineClusterView(
@@ -78,9 +75,10 @@ fun TimelineClusterView(
         contentPadding = PaddingValues(top = topPadding, bottom = 120.dp, start = 8.dp, end = 8.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        itemsIndexed(clusters, key = { _, cluster -> cluster.id }) { _, cluster ->
+        itemsIndexed(clusters, key = { _, cluster -> cluster.id }) { index, cluster ->
             ClusterGlassCard(
                 cluster = cluster,
+                isEven = index % 2 == 0,
                 onPhotoClick = { clickedItem ->
                     onPhotoClick(clickedItem, analyzedResults)
                 }
@@ -99,27 +97,15 @@ private data class ClusterGroup(
 @Composable
 private fun ClusterGlassCard(
     cluster: ClusterGroup,
+    isEven: Boolean = true,
     onPhotoClick: (CuratedResult) -> Unit
 ) {
-    // 3D Elevated White / Off-White Card matching master design
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        color = Color.White,
-        shape = RoundedCornerShape(18.dp),
-        shadowElevation = 8.dp,
-        tonalElevation = 2.dp,
-        border = BorderStroke(0.8.dp, Color(0xFFDCDCE0))
-    ) {
-        Box(
-            modifier = Modifier
-                .padding(10.dp)
-        ) {
-            PassportCollageContent(
-                bestTake = cluster.bestTake,
-                reviewPhotos = cluster.reviewPhotos,
-                onPhotoClick = onPhotoClick
-            )
-        }
+    App3DCard(isEven = isEven) {
+        PassportCollageContent(
+            bestTake = cluster.bestTake,
+            reviewPhotos = cluster.reviewPhotos,
+            onPhotoClick = onPhotoClick
+        )
     }
 }
 
