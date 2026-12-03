@@ -23,6 +23,7 @@ class MediaIndexer(
         val isFullScan = limit == null
         Log.d(TAG, "Starting media indexing (isFullScan=$isFullScan, limit=$limit)...")
         val scannedIds = HashSet<Long>()
+        var scanCompleted = false
         val batchList = ArrayList<MediaEntity>(CHUNK_SIZE)
         
         // Optimized projection
@@ -123,10 +124,12 @@ class MediaIndexer(
                 batchList.clear()
             }
             Log.d(TAG, "Fast indexing pass finished. Scanned ${scannedIds.size} items.")
+            scanCompleted = true
         } ?: Log.e(TAG, "Cursor was null during indexing")
 
-        if (isFullScan && scannedIds.isNotEmpty()) {
-            mediaDao.deleteMissingIds(scannedIds)
+        if (isFullScan && scanCompleted) {
+            if (scannedIds.isEmpty()) mediaDao.deleteAllNonVideoMedia()
+            else mediaDao.deleteMissingIds(scannedIds)
         }
 
         // Pass 2: Restore AI results from EXIF in background
