@@ -415,10 +415,13 @@ class AICurationViewModel(
     fun deletePhotos(photoIds: List<Long>, context: Context) {
         if (photoIds.isEmpty() || _deleteRequest.value != null) return
         val ids = photoIds.distinct()
-        val uris = _analysisResults.value
+        val resultUris = _analysisResults.value
             .filter { it.photo.id in ids }
             .map { it.photo.contentUri }
-            .distinct()
+        val sessionUris = allPhotosFromSession
+            .filter { it.id in ids }
+            .map { it.contentUri }
+        val uris = (resultUris + sessionUris).distinct()
         if (uris.isEmpty()) return
 
         // Keep database rows until Android confirms the physical deletion.
