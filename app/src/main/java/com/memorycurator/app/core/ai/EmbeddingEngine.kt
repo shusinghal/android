@@ -53,6 +53,8 @@ class EmbeddingEngine(context: Context) {
             order(ByteOrder.nativeOrder())
         }
 
+        inputBuffer.rewind()
+        outputBuffer.rewind()
         synchronized(interp) { interp.run(inputBuffer, outputBuffer) }
 
         val result = FloatArray(1280)
