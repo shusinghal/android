@@ -423,8 +423,14 @@ class AICurationViewModel(
 
         // Keep database rows until Android confirms the physical deletion.
         pendingDeleteIds = ids
-        val pendingIntent = MediaStore.createDeleteRequest(context.contentResolver, uris)
-        _deleteRequest.value = IntentSenderRequest.Builder(pendingIntent.intentSender).build()
+        runCatching { MediaStore.createDeleteRequest(context.contentResolver, uris) }
+            .onSuccess { pendingIntent ->
+                _deleteRequest.value = IntentSenderRequest.Builder(pendingIntent.intentSender).build()
+            }
+            .onFailure {
+                pendingDeleteIds = emptyList()
+                _syncStatus.value = "Could not request deletion. Try again."
+            }
     }
 
     fun consumeDeleteRequest() {
