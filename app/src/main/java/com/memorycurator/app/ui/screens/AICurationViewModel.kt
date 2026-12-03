@@ -63,6 +63,10 @@ class AICurationViewModel(
     private val _permissionRequest = MutableStateFlow<IntentSenderRequest?>(null)
     val permissionRequest: StateFlow<IntentSenderRequest?> = _permissionRequest
 
+    private val _deleteRequest = MutableStateFlow<IntentSenderRequest?>(null)
+    val deleteRequest: StateFlow<IntentSenderRequest?> = _deleteRequest
+    private var pendingDeleteIds: List<Long> = emptyList()
+
     private val _favoriteRequest = MutableStateFlow<IntentSenderRequest?>(null)
     val favoriteRequest: StateFlow<IntentSenderRequest?> = _favoriteRequest
 
@@ -175,12 +179,7 @@ class AICurationViewModel(
 
     fun deleteSelected() {
         val idsToDelete = _selectedIds.value.toList()
-        if (idsToDelete.isNotEmpty()) {
-            viewModelScope.launch(Dispatchers.IO) {
-                repository.deleteMediaFromDb(idsToDelete)
-            }
-            toggleSelectionMode(false)
-        }
+        if (idsToDelete.isNotEmpty()) deletePhotos(idsToDelete, appContext)
     }
 
     fun archiveSelected() {
@@ -414,32 +413,40 @@ class AICurationViewModel(
     }
 
     fun deletePhotos(photoIds: List<Long>, context: Context) {
+        if (photoIds.isEmpty() || _deleteRequest.value != null) return
+        val ids = photoIds.distinct()
+        val uris = _analysisResults.value
+            .filter { it.photo.id in ids }
+            .map { it.photo.contentUri }
+            .distinct()
+        if (uris.isEmpty()) return
+
+        // Keep database rows until Android confirms the physical deletion.
+        pendingDeleteIds = ids
+        val pendingIntent = MediaStore.createDeleteRequest(context.contentResolver, uris)
+        _deleteRequest.value = IntentSenderRequest.Builder(pendingIntent.intentSender).build()
+    }
+
+    fun consumeDeleteRequest() {
+        _deleteRequest.value = null
+    }
+
+    fun onDeleteRequestResult(confirmed: Boolean) {
+        val ids = pendingDeleteIds
+        pendingDeleteIds = emptyList()
+        _deleteRequest.value = null
+        if (!confirmed || ids.isEmpty()) return
+
         viewModelScope.launch {
-            if (photoIds.isNotEmpty()) {
-                _isSyncing.value = true
+            _isSyncing.value = true
+            try {
                 withContext(Dispatchers.IO) {
-                    // Delete from MediaStore (physical file) — requires Android 11+ batch API
-                    // or ContentResolver.delete() per URI for older versions.
-                    val urisToDelete = _analysisResults.value
-                        .filter { it.photo.id in photoIds }
-                        .map { it.photo.contentUri }
-
-                    if (urisToDelete.isNotEmpty()) {
-                        // minSdk=31 (Android 12+): createDeleteRequest is always available.
-                        // Shows system confirmation dialog; result is routed through _permissionRequest.
-                        val pendingIntent = android.provider.MediaStore.createDeleteRequest(
-                            context.contentResolver, urisToDelete
-                        )
-                        _permissionRequest.value =
-                            IntentSenderRequest.Builder(pendingIntent.intentSender).build()
-                    }
-
-                    // Also remove from local DB so the UI reflects deletion immediately
-                    repository.deleteMediaFromDb(photoIds)
+                    repository.deleteMediaFromDb(ids)
+                    delay(300)
+                    mediaIndexer.indexMedia()
                 }
-                // Small delay to allow MediaStore to update its index
-                delay(500)
-                mediaIndexer.indexMedia()
+                toggleSelectionMode(false)
+            } finally {
                 _isSyncing.value = false
             }
         }
