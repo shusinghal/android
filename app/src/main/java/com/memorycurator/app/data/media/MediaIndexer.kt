@@ -1,6 +1,8 @@
 package com.memorycurator.app.data.media
 
+import android.Manifest
 import android.content.ContentUris
+import android.content.pm.PackageManager
 import android.content.Context
 import android.location.Geocoder
 import android.net.Uri
@@ -127,7 +129,13 @@ class MediaIndexer(
             scanCompleted = true
         } ?: Log.e(TAG, "Cursor was null during indexing")
 
-        if (isFullScan && scanCompleted) {
+        // Never purge unseen rows when Android grants only selected-photo access.
+        val hasFullImageAccess = if (Build.VERSION.SDK_INT >= 33) {
+            context.checkSelfPermission(Manifest.permission.READ_MEDIA_IMAGES) == PackageManager.PERMISSION_GRANTED
+        } else {
+            context.checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED
+        }
+        if (isFullScan && scanCompleted && hasFullImageAccess) {
             if (scannedIds.isEmpty()) mediaDao.deleteAllNonVideoMedia()
             else mediaDao.deleteMissingIds(scannedIds)
         }
