@@ -115,47 +115,60 @@ class AestheticScorer {
     }
 
     private fun calculateNonFacialComposition(bitmap: Bitmap): Float {
-        val width = bitmap.width
-        val height = bitmap.height
-        if (width < 6 || height < 6) return 0.5f
+        val scale = minOf(1f, 256f / maxOf(bitmap.width, bitmap.height))
+        val sampleWidth = (bitmap.width * scale).toInt().coerceAtLeast(3)
+        val sampleHeight = (bitmap.height * scale).toInt().coerceAtLeast(3)
+        val sampleBitmap = Bitmap.createScaledBitmap(bitmap, sampleWidth, sampleHeight, true)
+        try {
+            val width = sampleBitmap.width
+            val height = sampleBitmap.height
+            val pixels = IntArray(width * height)
+            sampleBitmap.getPixels(pixels, 0, width, 0, 0, width, height)
 
-        val gridEdges = FloatArray(9)
-        val cellW = width / 3
-        val cellH = height / 3
+            val gridEdges = FloatArray(9)
+            val cellW = width / 3
+            val cellH = height / 3
 
-        for (cy in 0 until 3) {
-            for (cx in 0 until 3) {
-                var edgeSum = 0.0
-                var samples = 0
-                val startX = cx * cellW
-                val startY = cy * cellH
-                val endX = if (cx == 2) width - 1 else startX + cellW - 1
-                val endY = if (cy == 2) height - 1 else startY + cellH - 1
+            for (cy in 0 until 3) {
+                for (cx in 0 until 3) {
+                    var edgeSum = 0.0
+                    var samples = 0
+                    val startX = cx * cellW
+                    val startY = cy * cellH
+                    val endX = if (cx == 2) width - 1 else startX + cellW - 1
+                    val endY = if (cy == 2) height - 1 else startY + cellH - 1
 
-                for (y in startY until endY step 3) {
-                    for (x in startX until endX step 3) {
-                        val lum = getLuminance(bitmap.getPixel(x, y))
-                        val lumR = getLuminance(bitmap.getPixel(x + 1, y))
-                        val lumD = getLuminance(bitmap.getPixel(x, y + 1))
-                        val dx = lumR - lum
-                        val dy = lumD - lum
-                        edgeSum += sqrt(dx * dx + dy * dy)
-                        samples++
+                    for (y in startY until endY step 2) {
+                        for (x in startX until endX step 2) {
+                            val index = y * width + x
+                            val lum = getLuminance(pixels[index])
+                            val lumR = getLuminance(pixels[index + 1])
+                            val lumD = getLuminance(pixels[index + width])
+                            val dx = lumR - lum
+                            val dy = lumD - lum
+                            edgeSum += sqrt(dx * dx + dy * dy)
+                            samples++
+                        }
                     }
+                    gridEdges[cy * 3 + cx] = if (samples > 0) (edgeSum / samples).toFloat() else 0f
                 }
-                gridEdges[cy * 3 + cx] = if (samples > 0) (edgeSum / samples).toFloat() else 0f
             }
+
+            val totalEnergy = gridEdges.sum()
+            if (totalEnergy <= 0.0001f) return 0.5f
+
+            val centerEnergy = gridEdges[4]
+            val powerPointEnergy = gridEdges[1] + gridEdges[3] + gridEdges[5] + gridEdges[7]
+            val powerRatio = (powerPointEnergy + centerEnergy * 0.8f) / totalEnergy
+            val balance = 1f - abs(
+                gridEdges[3] + gridEdges[0] + gridEdges[6] -
+                    (gridEdges[5] + gridEdges[2] + gridEdges[8])
+            ) / totalEnergy
+
+            return (powerRatio * 0.6f + balance * 0.4f).coerceIn(0.35f, 0.95f)
+        } finally {
+            if (sampleBitmap !== bitmap) sampleBitmap.recycle()
         }
-
-        val totalEnergy = gridEdges.sum()
-        if (totalEnergy <= 0.0001f) return 0.5f
-
-        val centerEnergy = gridEdges[4]
-        val powerPointEnergy = gridEdges[1] + gridEdges[3] + gridEdges[5] + gridEdges[7]
-        val powerRatio = (powerPointEnergy + centerEnergy * 0.8f) / totalEnergy
-        val balance = 1f - abs(gridEdges[3] + gridEdges[0] + gridEdges[6] - (gridEdges[5] + gridEdges[2] + gridEdges[8])) / totalEnergy
-
-        return (powerRatio * 0.6f + balance * 0.4f).coerceIn(0.35f, 0.95f)
     }
 
     private fun calculateColorHarmony(bitmap: Bitmap): Float {
