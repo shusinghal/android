@@ -104,11 +104,6 @@ class ImageCuratorImpl : ImageCurator {
     private var nanoEngine: GeminiNanoEngine? = null
     private var faceIdentityEngine: FaceIdentityEngine? = null
 
-    // Requirement 2: Anchor Subject Tracking (Database-like logic)
-    private class AnchorSubject(var embedding: FloatArray, var appearanceCount: Int = 1)
-    private val anchorGallery = mutableListOf<AnchorSubject>()
-    private val galleryMutex = Mutex()
-
     private data class PhotoMetadata(
         val labels: Set<String>,
         val dateTaken: Long,
@@ -176,11 +171,6 @@ class ImageCuratorImpl : ImageCurator {
                             faceIdentityEngine?.extractFaceEmbedding(orientedBitmap, c) ?: FloatArray(0) 
                         } else emptyList()
 
-                        // Enroll subjects in silent database
-                        if (isDeepAnalysis && tech.sharpness > 0.4f && faceEmbs.size in 1..2) {
-                            galleryMutex.withLock { faceEmbs.forEach { enrollSubject(it) } }
-                        }
-
                         metadataCache[photo.id] = PhotoMetadata(allLabels, photo.dateTaken, visualEmb, faceEmbs, backgroundSig, mainFaces.isNotEmpty())
 
                         val aestheticResult = aestheticScorer.calculateAestheticScore(orientedBitmap, mainFaces, labels, clampedBounds, isDeepAnalysis, nimaEngine)
@@ -207,17 +197,6 @@ class ImageCuratorImpl : ImageCurator {
 
         // Pass 2: DSU Clustering with Disentangled Background Logic
         applyDisentangledClustering(analyzedResults, metadataCache, isDeepAnalysis)
-    }
-
-    private fun enrollSubject(emb: FloatArray) {
-        val existing = anchorGallery.find { calculateCosineSimilarity(it.embedding, emb) > 0.80f }
-        if (existing != null) {
-            existing.appearanceCount++
-            // Refine embedding centroid
-            for (i in emb.indices) existing.embedding[i] = (existing.embedding[i] * 0.95f) + (emb[i] * 0.05f)
-        } else {
-            anchorGallery.add(AnchorSubject(emb.copyOf()))
-        }
     }
 
     private fun applyDisentangledClustering(results: List<CuratedResult>, cache: Map<Long, PhotoMetadata>, isDeep: Boolean): List<CuratedResult> {
@@ -388,7 +367,9 @@ class ImageCuratorImpl : ImageCurator {
         }
 
         val sharpness = if (samples > 0) ((lapVar / samples) * 1000.0).toFloat().coerceIn(0f, 1f) else 0.5f
-        return TechnicalMetrics(sharpness, exp, 0f, 0f)
+        val highlightRatio = if (exposureSamples > 0) clipped.toFloat() / exposureSamples else 0f
+        val shadowRatio = if (exposureSamples > 0) crushed.toFloat() / exposureSamples else 0f
+        return TechnicalMetrics(sharpness, exp, highlightRatio, shadowRatio)
     }
 
     private fun loadOrientedBitmap(context: Context, uri: Uri, maxW: Int, maxH: Int): Bitmap {
