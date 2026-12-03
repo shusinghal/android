@@ -184,7 +184,7 @@ class ImageCuratorImpl : ImageCurator {
                         metadataCache[photo.id] = PhotoMetadata(allLabels, photo.dateTaken, visualEmb, faceEmbs, backgroundSig, mainFaces.isNotEmpty())
 
                         val aestheticResult = aestheticScorer.calculateAestheticScore(orientedBitmap, mainFaces, labels, clampedBounds, isDeepAnalysis, nimaEngine)
-                        val eval = evaluateSubjectAwareQuality(mainFaces, tech, aestheticResult.overallScore)
+                        val eval = evaluateSubjectAwareQuality(mainFaces, tech, aestheticResult.overallScore, aestheticResult.isIntentionalClosedEyes)
 
                         val result = CuratedResult(
                             photo = photo, score = eval.score,
@@ -297,7 +297,7 @@ class ImageCuratorImpl : ImageCurator {
         }
     }
 
-    private fun evaluateSubjectAwareQuality(faces: List<Face>, tech: TechnicalMetrics, aesthetic: Float): AnalysisEvaluation {
+    private fun evaluateSubjectAwareQuality(faces: List<Face>, tech: TechnicalMetrics, aesthetic: Float, intentionalClosedEyes: Boolean): AnalysisEvaluation {
         val techScore = (tech.sharpness * 0.7f) + (tech.exposureHealth * 0.3f)
         if (tech.sharpness < 0.12f) return AnalysisEvaluation(0.1f, RejectionReason.BLURRY, ScoreBreakdown(techScore, 0f, 0f, 0f))
         
@@ -314,7 +314,7 @@ class ImageCuratorImpl : ImageCurator {
 
         val score = ((exprScore * 0.4f) + (techScore * 0.2f) + (aesthetic * 0.4f)).coerceIn(0f, 1f)
         val reason = when {
-            faces.isNotEmpty() && eyesClosed.toFloat() / faces.size >= 0.5f -> RejectionReason.EYES_CLOSED
+            faces.isNotEmpty() && eyesClosed.toFloat() / faces.size >= 0.5f && !intentionalClosedEyes -> RejectionReason.EYES_CLOSED
             exprScore < 0.4f -> RejectionReason.BAD_EXPRESSION
             tech.exposureHealth < 0.3f -> RejectionReason.POOR_LIGHTING
             else -> RejectionReason.NONE
