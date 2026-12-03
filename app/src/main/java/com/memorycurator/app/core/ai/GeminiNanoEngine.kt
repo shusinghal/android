@@ -12,7 +12,7 @@ import kotlinx.coroutines.tasks.await
  */
 class GeminiNanoEngine(private val context: Context) {
     
-    private val client: GenerativeModel? by lazy {
+    private val clientDelegate = lazy {
         try {
             Generation.getClient()
         } catch (e: Exception) {
@@ -21,6 +21,8 @@ class GeminiNanoEngine(private val context: Context) {
         }
     }
     
+    private val client: GenerativeModel? by clientDelegate
+
     suspend fun generateDeepDescription(bitmap: Bitmap): String? {
         val generativeClient = client ?: return null
         return try {
@@ -46,5 +48,9 @@ class GeminiNanoEngine(private val context: Context) {
             android.util.Log.e("GeminiNano", "Error generating description: ${e.message}")
             null
         }
+    }
+
+    fun close() {
+        if (clientDelegate.isInitialized()) runCatching { client?.close() }
     }
 }
