@@ -75,6 +75,8 @@ class FaceIdentityEngine(context: Context) {
         }
 
         // 4. Run Inference
+        inputBuffer.rewind()
+        outputBuffer.rewind()
         synchronized(interp) { interp.run(inputBuffer, outputBuffer) }
 
         // 5. Results
