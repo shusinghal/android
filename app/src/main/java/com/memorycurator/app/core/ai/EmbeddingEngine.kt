@@ -52,13 +52,13 @@ class EmbeddingEngine(context: Context) {
             order(ByteOrder.nativeOrder())
         }
 
-        interp.run(inputBuffer, outputBuffer)
+        synchronized(interp) { interp.run(inputBuffer, outputBuffer) }
 
         val result = FloatArray(1280)
         outputBuffer.rewind()
         outputBuffer.asFloatBuffer().get(result)
         
-        scaledBitmap.recycle()
+        if (scaledBitmap !== bitmap) scaledBitmap.recycle()
         return result
     }
 

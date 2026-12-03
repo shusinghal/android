@@ -65,7 +65,7 @@ interface MediaDao {
     @Query("UPDATE media SET isBestTake = :isBest, aiScore = :score, rejectionReason = :reason, isManuallyModified = 1, dateModified = :dateModified WHERE id = :id")
     suspend fun updateMetadata(id: Long, isBest: Boolean, score: Float, reason: String?, dateModified: Long)
 
-    @Query("UPDATE media SET isBestTake = :isBest, aiScore = :score, rejectionReason = :reason, clusterId = :clusterId, originalFolderName = :originalFolder, aiDescription = :description, mainFaceCount = :faceCount, isManuallyModified = 1 WHERE id = :id")
+    @Query("UPDATE media SET isBestTake = :isBest, aiScore = :score, rejectionReason = :reason, clusterId = :clusterId, originalFolderName = :originalFolder, aiDescription = :description, mainFaceCount = :faceCount, WHERE id = :id AND isManuallyModified = 0")
     suspend fun updateFullMetadata(id: Long, isBest: Boolean, score: Float, reason: String?, clusterId: String?, originalFolder: String?, description: String?, faceCount: Int)
 
     @Query("UPDATE media SET aiScore = -1, isBestTake = 0, rejectionReason = NULL, clusterId = NULL, aiDescription = NULL, mainFaceCount = 0, isManuallyModified = 0 WHERE id IN (:ids)")
@@ -121,7 +121,7 @@ interface MediaDao {
     @Query("DELETE FROM media WHERE id IN (:ids)")
     suspend fun deleteByIds(ids: List<Long>)
 
-    @Query("DELETE FROM media WHERE id NOT IN (:scannedIds)")
+    @Query("DELETE FROM media WHERE id NOT IN (:scannedIds) AND (mimeType IS NULL OR mimeType NOT LIKE 'video/%')")
     suspend fun deleteMissingIds(scannedIds: Set<Long>)
 
     @Query("DELETE FROM media WHERE uri = :uri")

@@ -50,6 +50,7 @@ class FaceIdentityEngine(context: Context) {
             min(fullBitmap.height, faceBounds.bottom + margin)
         )
         
+        if (cropRect.width() <= 0 || cropRect.height() <= 0) return FloatArray(0)
         val faceCrop = Bitmap.createBitmap(fullBitmap, cropRect.left, cropRect.top, cropRect.width(), cropRect.height())
         val scaledFace = Bitmap.createScaledBitmap(faceCrop, inputSize, inputSize, true)
 
@@ -74,15 +75,15 @@ class FaceIdentityEngine(context: Context) {
         }
 
         // 4. Run Inference
-        interp.run(inputBuffer, outputBuffer)
+        synchronized(interp) { interp.run(inputBuffer, outputBuffer) }
 
         // 5. Results
         val result = FloatArray(192)
         outputBuffer.rewind()
         outputBuffer.asFloatBuffer().get(result)
         
+        if (scaledFace !== faceCrop) scaledFace.recycle()
         faceCrop.recycle()
-        scaledFace.recycle()
         
         return result
     }

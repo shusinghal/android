@@ -85,7 +85,8 @@ class ImageCuratorImpl : ImageCurator {
     private val TAG = "ImageCurator"
 
     private val engineInitMutex = Mutex()
-    private val aiSemaphore = Semaphore(2)
+    // Serialize bitmap-heavy work to cap peak memory on mid-range devices.
+    private val aiSemaphore = Semaphore(1)
 
     private val faceDetector by lazy { FaceDetection.getClient(FaceDetectorOptions.Builder()
         .setPerformanceMode(FaceDetectorOptions.PERFORMANCE_MODE_ACCURATE)
@@ -298,7 +299,7 @@ class ImageCuratorImpl : ImageCurator {
 
         val score = ((exprScore * 0.4f) + (techScore * 0.2f) + (aesthetic * 0.4f)).coerceIn(0f, 1f)
         val reason = when {
-            eyesClosed > 0 -> RejectionReason.EYES_CLOSED
+            faces.isNotEmpty() && eyesClosed.toFloat() / faces.size >= 0.5f -> RejectionReason.EYES_CLOSED
             exprScore < 0.4f -> RejectionReason.BAD_EXPRESSION
             tech.exposureHealth < 0.3f -> RejectionReason.POOR_LIGHTING
             else -> RejectionReason.NONE
@@ -358,7 +359,7 @@ class ImageCuratorImpl : ImageCurator {
 
     override fun close() {
         runCatching { faceDetector.close(); labeler.close(); objectDetector.close()
-            embeddingEngine?.close(); nimaEngine?.close(); faceIdentityEngine?.close() }
+            embeddingEngine?.close(); nimaEngine?.close(); faceIdentityEngine?.close(); segmentationEngine?.close()
     }
 
     private fun calculateHistogramIntersection(h1: FloatArray, h2: FloatArray): Float {

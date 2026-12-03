@@ -39,7 +39,7 @@ class SegmentationEngine {
             val step = 4
             for (y in 0 until maskHeight step step) {
                 for (x in 0 until maskWidth step step) {
-                    val confidence = maskBuffer.getFloat()
+                    val confidence = maskBuffer.get(y * maskWidth + x)
                     if (confidence > 0.5f) {
                         foregroundPixels++
                     }
@@ -63,4 +63,6 @@ class SegmentationEngine {
             SegmentationResult(1f, 0.5f, 0.5f)
         }
     }
+
+    fun close() { segmenter.close() }
 }

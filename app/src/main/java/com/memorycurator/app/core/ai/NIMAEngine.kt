@@ -61,7 +61,7 @@ class NIMAEngine(context: Context) {
         }
 
         // 4. Run Inference
-        interp.run(inputBuffer, outputBuffer)
+        synchronized(interp) { interp.run(inputBuffer, outputBuffer) }
 
         // 5. Calculate Mean Score (Expected Value)
         outputBuffer.rewind()
@@ -73,7 +73,7 @@ class NIMAEngine(context: Context) {
             meanScore += distribution[i] * (i + 1)
         }
 
-        scaledBitmap.recycle()
+        if (scaledBitmap !== bitmap) scaledBitmap.recycle()
         
         // Normalize 1-10 scale to 0-1 range
         return (meanScore / 10f).coerceIn(0f, 1f)
