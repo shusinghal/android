@@ -53,7 +53,7 @@ class FaceIdentityEngine(context: Context) {
         if (cropRect.width() <= 0 || cropRect.height() <= 0) return FloatArray(0)
         val faceCrop = Bitmap.createBitmap(fullBitmap, cropRect.left, cropRect.top, cropRect.width(), cropRect.height())
         val scaledFace = Bitmap.createScaledBitmap(faceCrop, inputSize, inputSize, true)
-
+        try {
         // 2. Prepare Input Buffer
         val inputBuffer = ByteBuffer.allocateDirect(1 * inputSize * inputSize * 3 * 4).apply {
             order(ByteOrder.nativeOrder())
@@ -82,14 +82,16 @@ class FaceIdentityEngine(context: Context) {
         outputBuffer.rewind()
         outputBuffer.asFloatBuffer().get(result)
         
-        if (scaledFace !== faceCrop) scaledFace.recycle()
-        faceCrop.recycle()
-        
         return result
+        } finally {
+            if (scaledFace !== faceCrop) scaledFace.recycle()
+            faceCrop.recycle()
+        }
     }
 
     fun close() {
-        interpreter?.close()
+        val interp = interpreter
+        if (interp != null) synchronized(interp) { interp.close() }
         interpreter = null
     }
 }
