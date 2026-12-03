@@ -452,6 +452,11 @@ class AICurationViewModel(
         }
     }
 
+    override fun onCleared() {
+        imageCurator.close()
+        super.onCleared()
+    }
+
     fun refresh(photo: MediaPhoto? = null) {
         viewModelScope.launch {
             _isSyncing.value = true
