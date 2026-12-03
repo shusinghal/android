@@ -90,6 +90,7 @@ fun AICurationScreen(
     val isAnalyzing by viewModel.isAnalyzing.collectAsState()
     val progress by viewModel.progress.collectAsState()
     val permissionRequest by viewModel.permissionRequest.collectAsState()
+    val deleteRequest by viewModel.deleteRequest.collectAsState()
     val favoriteRequest by viewModel.favoriteRequest.collectAsState()
     val syncStatus by viewModel.syncStatus.collectAsState()
     val isDirty by viewModel.isDirty.collectAsState()
@@ -139,18 +140,14 @@ fun AICurationScreen(
     val keepers = remember(analysisResults) { analysisResults.filter { it.isBestTake } }
     val forReview = remember(analysisResults) { analysisResults.filter { !it.isBestTake } }
     
-    val trashLauncher = rememberLauncherForActivityResult(
+    val deleteLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartIntentSenderForResult()
     ) { result ->
-        if (result.resultCode == android.app.Activity.RESULT_OK) {
-            viewModel.refresh()
-        }
+        viewModel.onDeleteRequestResult(result.resultCode == android.app.Activity.RESULT_OK)
     }
 
-    fun requestTrash(uris: List<Uri>) {
-        if (uris.isEmpty()) return
-        val pendingIntent = MediaStore.createDeleteRequest(context.contentResolver, uris)
-        trashLauncher.launch(IntentSenderRequest.Builder(pendingIntent.intentSender).build())
+    LaunchedEffect(deleteRequest) {
+        deleteRequest?.let { deleteLauncher.launch(it) }
     }
 
     Scaffold(
@@ -170,10 +167,7 @@ fun AICurationScreen(
             isSelectionMode = isSelectionMode,
             selectedCount = selectedIds.size,
             onDeleteSelected = {
-                val uris = analysisResults
-                    .filter { it.photo.id in selectedIds }
-                    .map { it.photo.contentUri }
-                requestTrash(uris)
+                viewModel.deletePhotos(selectedIds.toList(), context)
             },
             onShareSelected = {
                 val photos = analysisResults
