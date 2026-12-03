@@ -124,6 +124,9 @@ interface MediaDao {
     @Query("DELETE FROM media WHERE id NOT IN (:scannedIds) AND (mimeType IS NULL OR mimeType NOT LIKE 'video/%')")
     suspend fun deleteMissingIds(scannedIds: Set<Long>)
 
+    @Query("DELETE FROM media WHERE mimeType IS NULL OR mimeType NOT LIKE 'video/%'")
+    suspend fun deleteAllNonVideoMedia()
+
     @Query("DELETE FROM media WHERE uri = :uri")
     suspend fun deleteByUri(uri: String)
 
