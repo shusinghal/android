@@ -40,7 +40,7 @@ class NIMAEngine(context: Context) {
 
         // 1. Pre-process Image: Resize to 224x224 (Standard for MobileNet-based NIMA)
         val scaledBitmap = Bitmap.createScaledBitmap(bitmap, 224, 224, true)
-        
+        try {
         // 2. Prepare Input Buffer
         val inputBuffer = ByteBuffer.allocateDirect(1 * 224 * 224 * 3 * 4).apply {
             order(ByteOrder.nativeOrder())
@@ -73,14 +73,16 @@ class NIMAEngine(context: Context) {
             meanScore += distribution[i] * (i + 1)
         }
 
-        if (scaledBitmap !== bitmap) scaledBitmap.recycle()
-        
         // Normalize 1-10 scale to 0-1 range
         return (meanScore / 10f).coerceIn(0f, 1f)
+        } finally {
+            if (scaledBitmap !== bitmap) scaledBitmap.recycle()
+        }
     }
 
     fun close() {
-        interpreter?.close()
+        val interp = interpreter
+        if (interp != null) synchronized(interp) { interp.close() }
         interpreter = null
     }
 }
