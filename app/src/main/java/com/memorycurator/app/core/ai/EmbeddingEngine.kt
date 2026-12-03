@@ -35,6 +35,7 @@ class EmbeddingEngine(context: Context) {
         val interp = interpreter ?: return FloatArray(0)
 
         val scaledBitmap = Bitmap.createScaledBitmap(bitmap, 224, 224, true)
+        try {
         val inputBuffer = ByteBuffer.allocateDirect(1 * 224 * 224 * 3 * 4).apply {
             order(ByteOrder.nativeOrder())
         }
@@ -58,12 +59,15 @@ class EmbeddingEngine(context: Context) {
         outputBuffer.rewind()
         outputBuffer.asFloatBuffer().get(result)
         
-        if (scaledBitmap !== bitmap) scaledBitmap.recycle()
         return result
+        } finally {
+            if (scaledBitmap !== bitmap) scaledBitmap.recycle()
+        }
     }
 
     fun close() {
-        interpreter?.close()
+        val interp = interpreter
+        if (interp != null) synchronized(interp) { interp.close() }
         interpreter = null
     }
 }
