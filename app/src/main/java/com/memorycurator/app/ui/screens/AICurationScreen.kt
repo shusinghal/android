@@ -143,13 +143,13 @@ fun AICurationScreen(
         contract = ActivityResultContracts.StartIntentSenderForResult()
     ) { result ->
         if (result.resultCode == android.app.Activity.RESULT_OK) {
-            viewModel.archiveSelected()
+            viewModel.refresh()
         }
     }
 
     fun requestTrash(uris: List<Uri>) {
         if (uris.isEmpty()) return
-        val pendingIntent = MediaStore.createTrashRequest(context.contentResolver, uris, true)
+        val pendingIntent = MediaStore.createDeleteRequest(context.contentResolver, uris)
         trashLauncher.launch(IntentSenderRequest.Builder(pendingIntent.intentSender).build())
     }
 

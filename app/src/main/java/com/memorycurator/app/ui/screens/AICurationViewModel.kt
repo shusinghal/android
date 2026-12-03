@@ -20,6 +20,7 @@ import com.memorycurator.app.data.media.MediaRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -204,6 +205,7 @@ class AICurationViewModel(
             try {
                 // 1. Try to load from DB first
                 val savedEntities = withContext(Dispatchers.IO) {
+                    photos.forEach { mediaIndexer.indexUri(it.contentUri) }
                     repository.getMediaEntities(photos.map { it.id })
                 }
 
@@ -225,7 +227,7 @@ class AICurationViewModel(
                     } else null
                 }
 
-                val needsAi = savedEntities.any { it.aiScore == -1f }
+                val needsAi = savedEntities.size < photos.size || savedEntities.any { it.aiScore == -1f }
 
                 if (!needsAi) {
                     return@launch // finally block resets _isAnalyzing
@@ -243,14 +245,12 @@ class AICurationViewModel(
                         },
                         onResult = { partialResult ->
                             // Update UI immediately with the newly analyzed result
-                            val currentResults = _analysisResults.value.toMutableList()
-                            val existingIndex = currentResults.indexOfFirst { it.photo.id == partialResult.photo.id }
-                            if (existingIndex != -1) {
-                                currentResults[existingIndex] = partialResult
-                            } else {
-                                currentResults.add(partialResult)
+                            _analysisResults.update { currentResults ->
+                                val existingIndex = currentResults.indexOfFirst { it.photo.id == partialResult.photo.id }
+                                if (existingIndex >= 0) currentResults.toMutableList().also {
+                                    it[existingIndex] = partialResult
+                                } else currentResults + partialResult
                             }
-                            _analysisResults.value = currentResults
                         }
                     )
                 }
