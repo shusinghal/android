@@ -88,19 +88,21 @@ class ImageCuratorImpl : ImageCurator {
     // Serialize bitmap-heavy work to cap peak memory on mid-range devices.
     private val aiSemaphore = Semaphore(1)
 
-    private val faceDetector by lazy { FaceDetection.getClient(FaceDetectorOptions.Builder()
+    private val faceDetectorDelegate = lazy { FaceDetection.getClient(FaceDetectorOptions.Builder()
         .setPerformanceMode(FaceDetectorOptions.PERFORMANCE_MODE_ACCURATE)
         .setClassificationMode(FaceDetectorOptions.CLASSIFICATION_MODE_ALL).build()) }
-    private val labeler by lazy { ImageLabeling.getClient(ImageLabelerOptions.DEFAULT_OPTIONS) }
-    private val objectDetector by lazy { ObjectDetection.getClient(ObjectDetectorOptions.Builder()
+    private val faceDetector by faceDetectorDelegate
+    private val labelerDelegate = lazy { ImageLabeling.getClient(ImageLabelerOptions.DEFAULT_OPTIONS) }
+    private val labeler by labelerDelegate
+    private val objectDetectorDelegate = lazy { ObjectDetection.getClient(ObjectDetectorOptions.Builder()
         .setDetectorMode(ObjectDetectorOptions.SINGLE_IMAGE_MODE).enableMultipleObjects().enableClassification().build()) }
+    private val objectDetector by objectDetectorDelegate
 
     private val aestheticScorer = AestheticScorer()
     private var embeddingEngine: EmbeddingEngine? = null
     private var nimaEngine: NIMAEngine? = null
     private var nanoEngine: GeminiNanoEngine? = null
     private var faceIdentityEngine: FaceIdentityEngine? = null
-    private var segmentationEngine: SegmentationEngine? = null
 
     // Requirement 2: Anchor Subject Tracking (Database-like logic)
     private class AnchorSubject(var embedding: FloatArray, var appearanceCount: Int = 1)
@@ -130,7 +132,6 @@ class ImageCuratorImpl : ImageCurator {
                 if (nimaEngine == null) nimaEngine = NIMAEngine(context)
                 if (nanoEngine == null) nanoEngine = GeminiNanoEngine(context)
                 if (faceIdentityEngine == null) faceIdentityEngine = FaceIdentityEngine(context)
-                if (segmentationEngine == null) segmentationEngine = SegmentationEngine()
             }
         }
 
@@ -372,8 +373,19 @@ class ImageCuratorImpl : ImageCurator {
     }
 
     override fun close() {
-        runCatching { faceDetector.close(); labeler.close(); objectDetector.close()
-            embeddingEngine?.close(); nimaEngine?.close(); faceIdentityEngine?.close(); segmentationEngine?.close()
+        if (faceDetectorDelegate.isInitialized()) runCatching { faceDetector.close() }
+        if (labelerDelegate.isInitialized()) runCatching { labeler.close() }
+        if (objectDetectorDelegate.isInitialized()) runCatching { objectDetector.close() }
+        runCatching {
+            embeddingEngine?.close()
+            nimaEngine?.close()
+            nanoEngine?.close()
+            faceIdentityEngine?.close()
+        }
+        embeddingEngine = null
+        nimaEngine = null
+        nanoEngine = null
+        faceIdentityEngine = null
     }
 
     private fun calculateHistogramIntersection(h1: FloatArray, h2: FloatArray): Float {
