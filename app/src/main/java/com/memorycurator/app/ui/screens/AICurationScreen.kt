@@ -488,7 +488,7 @@ fun CurationPhotoCard(
                                     )
                                     Spacer(modifier = Modifier.width(2.dp))
                                     Text(
-                                        text = "${(result.score * 100).toInt()}",
+                                        text = "${(result.score * 100).toInt()}/100",
                                         color = if (isHigh) softGreen else Color.White,
                                         fontSize = 9.sp,
                                         fontWeight = FontWeight.Black
