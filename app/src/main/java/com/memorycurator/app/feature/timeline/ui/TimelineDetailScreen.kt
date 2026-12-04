@@ -89,7 +89,8 @@ fun TimelineDetailScreen(
     onBestTakesClick: (TimelineGroup) -> Unit,
     repository: MediaRepository? = null,
     mediaIndexer: MediaIndexer? = null,
-    initialBestTakesActive: Boolean = false
+    initialBestTakesActive: Boolean = false,
+    selectedRoute: String = BottomNavItem.Timeline.route
 ) {
     var selectedIndex by remember { mutableIntStateOf(-1) }
     var isBestTakesActive by rememberSaveable { mutableStateOf(initialBestTakesActive) }
@@ -228,7 +229,7 @@ fun TimelineDetailScreen(
     AppScreenLayout(
         title = group.title,
         subtitle = "${activePhotos.size} photos",
-        selectedRoute = BottomNavItem.Timeline.route,
+        selectedRoute = selectedRoute,
         showBottomBar = !isSelectionMode,
         listState = listState,
         topActions = {
