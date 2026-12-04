@@ -17,10 +17,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
-import android.provider.MediaStore
-import androidx.activity.result.IntentSenderRequest
 import androidx.compose.material.icons.filled.Delete
-import com.memorycurator.app.ui.components.DeleteConfirmationDialog
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -225,25 +222,7 @@ fun CurationViewerScreen(
         onEditComplete()
     }
 
-    var showDeleteConfirmation by remember { mutableStateOf(false) }
 
-    val deleteLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.StartIntentSenderForResult()
-    ) { result ->
-        if (result.resultCode == android.app.Activity.RESULT_OK) {
-            onEditComplete()
-            onDismiss()
-        }
-    }
-
-    fun requestTrash(uri: Uri) {
-        try {
-            val pendingIntent = MediaStore.createTrashRequest(context.contentResolver, listOf(uri), true)
-            deleteLauncher.launch(IntentSenderRequest.Builder(pendingIntent.intentSender).build())
-        } catch (e: Exception) {
-            e.printStackTrace()
-        }
-    }
 
     // Fixing closure captures for toggling
     val currentOnConfirm by rememberUpdatedState(onToggleAction)
@@ -788,7 +767,7 @@ fun CurationViewerScreen(
                                 leadingIcon = { Icon(Icons.Default.Delete, null, tint = MaterialTheme.colorScheme.error) },
                                 onClick = {
                                     showMenu = false
-                                    activeItem?.let { requestTrash(it.photo.contentUri) }
+                                    activeItem?.let { item -> onDeleteRequested?.invoke(listOf(item.photo.id)) }
                                 }
                             )
                         }
@@ -865,11 +844,7 @@ fun CurationViewerScreen(
                         IconButton(
                             onClick = {
                                 activeItem?.let { item ->
-                                    if (onDeleteRequested != null) {
-                                        onDeleteRequested(listOf(item.photo.id))
-                                    } else {
-                                        requestTrash(item.photo.contentUri)
-                                    }
+                                    onDeleteRequested?.invoke(listOf(item.photo.id))
                                 }
                             },
                             modifier = Modifier.size(36.dp)
