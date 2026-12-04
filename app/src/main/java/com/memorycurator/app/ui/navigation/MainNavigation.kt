@@ -15,6 +15,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -47,6 +48,7 @@ import com.memorycurator.app.ui.screens.OnboardingScreen
 import com.memorycurator.app.ui.screens.ProfileScreen
 import com.memorycurator.app.ui.gallery.GalleryViewModel
 import com.memorycurator.app.ui.theme.GlassTheme
+import com.memorycurator.app.ui.navigation.LocalRouteSelection
 import com.memorycurator.app.ui.components.BlurBackground
 import kotlinx.coroutines.launch
 
@@ -212,6 +214,7 @@ fun MainNavigationContent(
     // Detect Invert Scroll (Scrolling Up)
     val isScrollingUp = rememberIsScrollingUp(timelineListState)
 
+    CompositionLocalProvider(LocalRouteSelection provides onRouteSelected) {
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -369,6 +372,7 @@ fun MainNavigationContent(
         }
         */
 
+    }
     }
 }
 
