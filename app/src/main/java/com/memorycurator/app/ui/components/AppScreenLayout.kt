@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.memorycurator.app.ui.navigation.AppBottomBar
+import com.memorycurator.app.ui.navigation.LocalRouteSelection
 import com.memorycurator.app.ui.navigation.rememberIsScrollingUp
 
 
@@ -39,7 +40,7 @@ fun AppScreenLayout(
     showFloatingActions: Boolean = true,
     showBottomBar: Boolean = true,
     selectedRoute: String = "timeline",
-    onRouteSelected: (String) -> Unit = {},
+    onRouteSelected: (String) -> Unit = LocalRouteSelection.current,
     listState: LazyListState? = null,
     content: @Composable (topPadding: Dp) -> Unit
 ) {
