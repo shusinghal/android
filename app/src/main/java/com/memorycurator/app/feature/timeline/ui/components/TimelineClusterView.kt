@@ -244,8 +244,13 @@ private fun ClusterGlassCard(
     ) {
         App3DCard(isEven = isEven) {
 <<<<<<< HEAD
+<<<<<<< HEAD
             Column {
                 // Reject selection is intentionally scoped to this moment only.
+=======
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                // Minimalist Top Action Row with Borderless Select Rejects Pill
+>>>>>>> parent of d3977af (Tighten timeline cluster card spacing and expose actions menu)
 =======
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 // Minimalist Top Action Row with Borderless Select Rejects Pill
@@ -265,7 +270,10 @@ private fun ClusterGlassCard(
                                 onSelectPhotos(allRejects)
                             }
 <<<<<<< HEAD
+<<<<<<< HEAD
 =======
+=======
+>>>>>>> parent of d3977af (Tighten timeline cluster card spacing and expose actions menu)
                         },
                         shape = RoundedCornerShape(10.dp),
                         color = if (allRejectsSelected) Color(0xFFE8F5E9) else Color(0xFFF4F5F7),
