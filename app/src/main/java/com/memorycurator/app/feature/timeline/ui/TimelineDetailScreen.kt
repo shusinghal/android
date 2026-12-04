@@ -249,30 +249,30 @@ fun TimelineDetailScreen(
                             isBestTakesActive = false
                             viewModel?.resetCuration(group.photos)
                         },
-                        shape = RoundedCornerShape(10.dp),
+                        shape = RoundedCornerShape(12.dp),
                         color = Color.White,
-                        shadowElevation = 3.dp,
-                        border = BorderStroke(0.8.dp, Color(0xFFDCDCE0))
+                        shadowElevation = 0.dp,
+                        border = BorderStroke(1.dp, Color(0xFFD9DCE1))
                     ) {
                         Text(
                             text = "Reset",
-                            color = Color(0xFF111115),
+                            color = Color(0xFF39434E),
                             fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(horizontal = 13.dp, vertical = 8.dp)
                         )
                     }
                 }
 
                 Surface(
                     onClick = { isClusterView = !isClusterView },
-                    shape = RoundedCornerShape(10.dp),
+                    shape = RoundedCornerShape(12.dp),
                     color = Color.White,
-                    shadowElevation = 3.dp,
-                    border = BorderStroke(0.8.dp, Color(0xFFDCDCE0))
+                    shadowElevation = 0.dp,
+                    border = BorderStroke(1.dp, Color(0xFFD9DCE1))
                 ) {
                     Box(
-                        modifier = Modifier.padding(6.dp),
+                        modifier = Modifier.padding(9.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
@@ -290,28 +290,30 @@ fun TimelineDetailScreen(
                             isBestTakesActive = true
                             viewModel?.filterBestTakes(context, group.photos)
                         },
-                        shape = RoundedCornerShape(10.dp),
-                        color = Color(0xFFE8F5E9),
-                        shadowElevation = 3.dp,
-                        border = BorderStroke(0.8.dp, Color(0xFF81C784))
+                        shape = RoundedCornerShape(12.dp),
+                        color = Color(0xFF243447),
+                        shadowElevation = 0.dp,
+                        border = BorderStroke(1.dp, Color(0xFF34495E))
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                            modifier = Modifier
+                                .defaultMinSize(minHeight = 36.dp)
+                                .padding(horizontal = 13.dp, vertical = 7.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Icon(
                                 imageVector = Icons.Default.AutoAwesome,
                                 contentDescription = null,
-                                tint = Color(0xFF2E7D32),
-                                modifier = Modifier.size(13.dp)
+                                tint = Color(0xFFB9F6CA),
+                                modifier = Modifier.size(15.dp)
                             )
                             Spacer(modifier = Modifier.width(4.dp))
                             Text(
-                                text = "FIND BEST TAKES",
-                                color = Color(0xFF2E7D32),
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                letterSpacing = 0.3.sp
+                                text = "Find best takes",
+                                color = Color.White,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                letterSpacing = 0.1.sp
                             )
                         }
                     }
@@ -320,17 +322,17 @@ fun TimelineDetailScreen(
                 if (isBestTakesActive && analysisResults.isNotEmpty() && isPhysicalEnabled && isDirty) {
                     Surface(
                         onClick = { viewModel?.syncAllToExif(context) },
-                        shape = RoundedCornerShape(10.dp),
+                        shape = RoundedCornerShape(12.dp),
                         color = Color(0xFFE8F5E9),
-                        shadowElevation = 3.dp,
-                        border = BorderStroke(0.8.dp, Color(0xFF81C784))
+                        shadowElevation = 0.dp,
+                        border = BorderStroke(1.dp, Color(0xFFB7DDBD))
                     ) {
                         Text(
                             text = "Save",
-                            color = Color(0xFF2E7D32),
+                            color = Color(0xFF246B35),
                             fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(horizontal = 13.dp, vertical = 8.dp)
                         )
                     }
                 }
