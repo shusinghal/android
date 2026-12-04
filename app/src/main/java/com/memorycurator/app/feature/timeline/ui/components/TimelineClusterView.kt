@@ -18,11 +18,8 @@ import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.SelectAll
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -127,18 +124,12 @@ private fun ClusterGlassCard(
     onDeselectPhotos: (List<Long>) -> Unit,
     onPhotoClick: (CuratedResult) -> Unit
 ) {
-    var showContextMenu by remember { mutableStateOf(false) }
-
     // Strictly enforce !isBestTake and exclude bestTake ID to prevent skipping wrong items
     val allRejects = remember(cluster) {
         cluster.allClusterPhotos
             .filter { !it.isBestTake && it.photo.id != cluster.bestTake.photo.id }
             .map { it.photo.id }
     }
-    val allClusterIds = remember(cluster) {
-        cluster.allClusterPhotos.map { it.photo.id }
-    }
-
     val allRejectsSelected = remember(selectedIds, allRejects) {
         allRejects.isNotEmpty() && allRejects.all { selectedIds.contains(it) }
     }
@@ -155,99 +146,69 @@ private fun ClusterGlassCard(
     Box(modifier = Modifier.fillMaxWidth()) {
         App3DCard(isEven = isEven) {
             Column {
-                // Compact action row: keep controls close to the photo collage.
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(bottom = 8.dp),
-                    horizontalArrangement = Arrangement.End,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    if (allRejects.isNotEmpty()) {
-                        Surface(
-                            onClick = {
+                if (allRejects.isNotEmpty()) {
+                    Text(
+                        text = pillText,
+                        modifier = Modifier
+                            .align(Alignment.End)
+                            .clickable {
                                 if (allRejectsSelected) {
                                     onDeselectPhotos(allRejects)
                                 } else {
                                     onSelectPhotos(allRejects)
                                 }
-                            },
-                            shape = RoundedCornerShape(9.dp),
-                            color = if (allRejectsSelected) Color(0xFFE8F5E9) else Color(0xFFF4F5F7),
-                            border = BorderStroke(
-                                1.dp,
-                                if (allRejectsSelected) Color(0xFFB7DDBD) else Color(0xFFD9DCE1)
-                            ),
-                            shadowElevation = 0.dp
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .defaultMinSize(minHeight = 30.dp)
-                                    .padding(horizontal = 9.dp, vertical = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(
-                                    imageVector = if (allRejectsSelected) Icons.Default.CheckCircle else Icons.Default.SelectAll,
-                                    contentDescription = null,
-                                    tint = if (allRejectsSelected) Color(0xFF246B35) else Color(0xFF39434E),
-                                    modifier = Modifier.size(14.dp)
-                                )
-                                Spacer(modifier = Modifier.width(5.dp))
-                                Text(
-                                    text = pillText,
-                                    color = if (allRejectsSelected) Color(0xFF246B35) else Color(0xFF28313B),
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    letterSpacing = 0.1.sp
-                                )
                             }
-                        }
+                            .padding(horizontal = 4.dp, vertical = 2.dp),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = if (allRejectsSelected) Color(0xFF246B35) else Color(0xFF39434E)
+                    )
+                }
+
+                // Moment actions dropdown intentionally disabled; retain code for later rework.
+                /*
+                Box {
+                    IconButton(
+                        onClick = { showContextMenu = true },
+                        modifier = Modifier.size(32.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.MoreVert,
+                            contentDescription = "More moment actions",
+                            tint = Color(0xFF39434E),
+                            modifier = Modifier.size(20.dp)
+                        )
                     }
 
-                    // The overflow menu is now visibly discoverable and opens on tap.
-                    Box {
-                        IconButton(
-                            onClick = { showContextMenu = true },
-                            modifier = Modifier.size(32.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.MoreVert,
-                                contentDescription = "More moment actions",
-                                tint = Color(0xFF39434E),
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-
-                        DropdownMenu(
-                            expanded = showContextMenu,
-                            onDismissRequest = { showContextMenu = false },
-                            modifier = Modifier.background(Color.White)
-                        ) {
-                            DropdownMenuItem(
-                                text = { Text("Select All in Moment", color = Color(0xFF111115)) },
-                                onClick = {
-                                    showContextMenu = false
-                                    onSelectPhotos(allClusterIds)
-                                }
-                            )
-                            DropdownMenuItem(
-                                text = { Text("Select Rejects Only (Protect Best Take)", color = Color(0xFF111115)) },
-                                enabled = allRejects.isNotEmpty(),
-                                onClick = {
-                                    showContextMenu = false
-                                    onSelectPhotos(allRejects)
-                                }
-                            )
-                            DropdownMenuItem(
-                                text = { Text("Deselect Moment", color = Color(0xFF111115)) },
-                                onClick = {
-                                    showContextMenu = false
-                                    onDeselectPhotos(allClusterIds)
-                                }
-                            )
-                        }
+                    DropdownMenu(
+                        expanded = showContextMenu,
+                        onDismissRequest = { showContextMenu = false },
+                        modifier = Modifier.background(Color.White)
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text("Select All in Moment", color = Color(0xFF111115)) },
+                            onClick = {
+                                showContextMenu = false
+                                onSelectPhotos(cluster.allClusterPhotos.map { it.photo.id })
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Select Rejects Only (Protect Best Take)", color = Color(0xFF111115)) },
+                            enabled = allRejects.isNotEmpty(),
+                            onClick = {
+                                showContextMenu = false
+                                onSelectPhotos(allRejects)
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Deselect Moment", color = Color(0xFF111115)) },
+                            onClick = {
+                                showContextMenu = false
+                                onDeselectPhotos(cluster.allClusterPhotos.map { it.photo.id })
+                            }
+                        )
                     }
                 }
+                */
 
                 PassportCollageContent(
                     clusterGroup = cluster,
