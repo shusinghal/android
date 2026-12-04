@@ -676,30 +676,32 @@ fun CurationHeader(
 
 @Composable
 fun AnalysisProgressView(progress: CurationProgress) {
+    val colors = MaterialTheme.colorScheme
+
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier.padding(32.dp)
         ) {
             LinearProgressIndicator(
-                progress = { progress.percentage },
+                progress = { progress.percentage.coerceIn(0f, 1f) },
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(8.dp)
                     .clip(CircleShape),
-                color = Color.White,
-                trackColor = Color.White.copy(alpha = 0.1f)
+                color = colors.primary,
+                trackColor = colors.surfaceVariant
             )
             Spacer(modifier = Modifier.height(16.dp))
             Text(
                 "Analyzing ${progress.current} of ${progress.total} photos",
-                color = Color.White,
+                color = colors.onSurface,
                 fontSize = 16.sp,
                 fontWeight = FontWeight.Medium
             )
             Text(
                 "Detecting faces, smiles, and duplicates...",
-                color = Color.White.copy(alpha = 0.5f),
+                color = colors.onSurfaceVariant,
                 fontSize = 12.sp,
                 modifier = Modifier.padding(top = 4.dp)
             )
