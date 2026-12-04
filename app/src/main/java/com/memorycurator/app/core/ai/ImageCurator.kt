@@ -1,5 +1,7 @@
 package com.memorycurator.app.core.ai
 
+private const val KEEPER_SCORE_THRESHOLD = 0.70f
+
 import android.content.Context
 import android.graphics.*
 import android.net.Uri
@@ -178,8 +180,8 @@ class ImageCuratorImpl : ImageCurator {
 
                         val result = CuratedResult(
                             photo = photo, score = eval.score,
-                            isBestTake = eval.score >= 0.6f && eval.reason == RejectionReason.NONE,
-                            rejectionReason = if (eval.score < 0.6f && eval.reason == RejectionReason.NONE) RejectionReason.LOW_QUALITY else eval.reason,
+                            isBestTake = eval.score >= KEEPER_SCORE_THRESHOLD && eval.reason == RejectionReason.NONE,
+                            rejectionReason = if (eval.score < KEEPER_SCORE_THRESHOLD && eval.reason == RejectionReason.NONE) RejectionReason.LOW_QUALITY else eval.reason,
                             aiDescription = buildDescription(subject, allLabels, isDeepAnalysis, nanoEngine, orientedBitmap),
                             breakdown = eval.breakdown, mainFaceCount = mainFaces.size
                         )
@@ -242,10 +244,18 @@ class ImageCuratorImpl : ImageCurator {
         return clusters.values.flatMap { items ->
             if (items.size == 1) return@flatMap items
             val eligible = items.filter { it.rejectionReason == RejectionReason.NONE }
-            val best = eligible.maxByOrNull { it.score }
+            val topCandidate = eligible.maxByOrNull { it.score }
+            val best = topCandidate?.takeIf { it.score >= KEEPER_SCORE_THRESHOLD }
             val cid = "cluster_${items.first().photo.id}"
-            items.map { it.copy(clusterId = cid, isBestTake = it == best && it.score >= 0.58f,
-                rejectionReason = if (it != best && it.rejectionReason == RejectionReason.NONE) RejectionReason.DUPLICATE else it.rejectionReason) }
+            items.map { item ->
+                val reason = when {
+                    item == best -> item.rejectionReason
+                    item == topCandidate -> RejectionReason.LOW_QUALITY
+                    item.rejectionReason == RejectionReason.NONE -> RejectionReason.DUPLICATE
+                    else -> item.rejectionReason
+                }
+                item.copy(clusterId = cid, isBestTake = item == best, rejectionReason = reason)
+            }
         }
     }
 
