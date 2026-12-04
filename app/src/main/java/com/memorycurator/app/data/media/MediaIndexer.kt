@@ -44,9 +44,10 @@ class MediaIndexer(
             "is_favorite"
         )
 
-        val selection = "${MediaStore.Files.FileColumns.MEDIA_TYPE} = ?"
+        val selection = "${MediaStore.Files.FileColumns.MEDIA_TYPE} = ? OR ${MediaStore.Files.FileColumns.MEDIA_TYPE} = ?"
         val selectionArgs = arrayOf(
-            MediaStore.Files.FileColumns.MEDIA_TYPE_IMAGE.toString()
+            MediaStore.Files.FileColumns.MEDIA_TYPE_IMAGE.toString(),
+            MediaStore.Files.FileColumns.MEDIA_TYPE_VIDEO.toString()
         )
 
         val queryUri = MediaStore.Files.getContentUri("external")

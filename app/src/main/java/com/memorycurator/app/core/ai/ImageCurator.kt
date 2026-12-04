@@ -1,7 +1,5 @@
 package com.memorycurator.app.core.ai
 
-private const val KEEPER_SCORE_THRESHOLD = 0.70f
-
 import android.content.Context
 import android.graphics.*
 import android.net.Uri
@@ -30,6 +28,8 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.sync.withLock
 import kotlin.math.*
+
+private const val KEEPER_SCORE_THRESHOLD = 0.70f
 
 /**
  * Why it's not "just simple compare":

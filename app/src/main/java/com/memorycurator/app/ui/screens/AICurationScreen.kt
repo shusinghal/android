@@ -223,7 +223,8 @@ fun AICurationScreen(
                     onToggleAction = { id -> viewModel.toggleBestTake(id) },
                     onDismiss = { selectedPhotoIndex = -1 },
                     onFavorite = { result -> viewModel.toggleFavorite(context, listOf(result.photo), true) },
-                    onEditComplete = { viewModel.refresh() }
+                    onEditComplete = { viewModel.refresh() },
+                    onDeleteRequested = { ids -> viewModel.deletePhotos(ids, context) }
                 )
             }
         }
@@ -785,6 +786,7 @@ fun AICurationScreenPreview() {
                 override suspend fun deleteMissingIds(scannedIds: Set<Long>) {}
                 override suspend fun deleteAllNonVideoMedia() {}
                 override suspend fun deleteByUri(uri: String) {}
+                override suspend fun updateFavoriteStatus(ids: List<Long>, isFavorite: Boolean) {}
                 override suspend fun insertOrIgnorePreservingAI(media: List<com.memorycurator.app.data.local.MediaEntity>) {}
                 override suspend fun insertOrUpdateSingle(entity: com.memorycurator.app.data.local.MediaEntity) {}
                 override suspend fun updateSystemMetadata(

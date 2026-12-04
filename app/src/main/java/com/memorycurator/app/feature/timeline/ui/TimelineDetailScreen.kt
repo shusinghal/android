@@ -753,7 +753,11 @@ fun TimelineDetailScreen(
                         // Delete Button (Red error tint)
                         IconButton(
                             onClick = {
-                                requestTrash(selectedPhotos.map { it.contentUri })
+                                if (viewModel != null) {
+                                    viewModel.deletePhotos(selectedIds.toList(), context)
+                                } else {
+                                    requestTrash(selectedPhotos.map { it.contentUri })
+                                }
                             },
                             enabled = selectedIds.isNotEmpty()
                         ) {
@@ -778,7 +782,15 @@ fun TimelineDetailScreen(
                 onToggleAction = { id -> viewModel?.toggleBestTake(id) },
                 onDismiss = { selectedIndex = -1 },
                 onFavorite = { result -> viewModel?.toggleFavorite(context, listOf(result.photo), true) },
-                onEditComplete = { viewModel?.refresh() }
+                onEditComplete = { viewModel?.refresh() },
+                onDeleteRequested = { ids ->
+                    if (viewModel != null) {
+                        viewModel.deletePhotos(ids, context)
+                    } else {
+                        val uris = viewerSourceList.filter { it.photo.id in ids }.map { it.photo.contentUri }
+                        requestTrash(uris)
+                    }
+                }
             )
         }
     }

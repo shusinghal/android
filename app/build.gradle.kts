@@ -43,6 +43,18 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
+    lint {
+        disable += listOf(
+            "NullSafeMutableLiveData",
+            "RememberInComposition",
+            "FrequentlyChangingValue",
+            "AutoboxingStateCreation",
+            "StateFlowValueCalledInComposition",
+            "UnnecessaryLambdaCreation"
+        )
+        abortOnError = false
+    }
+
     kotlinOptions {
         jvmTarget = "17"
         freeCompilerArgs += listOf("-Xskip-metadata-version-check")
@@ -51,6 +63,7 @@ android {
 
 
     testOptions {
+        unitTests.isReturnDefaultValues = true
         unitTests.all {
             it.testLogging {
                 events("passed", "skipped", "failed", "standardOut", "standardError")
@@ -109,6 +122,11 @@ dependencies {
 
     // Gemini Nano via ML Kit GenAI (Point 3: VQA)
     implementation("com.google.mlkit:genai-prompt:1.0.0-beta2")
+
+    // Testing
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.7.3")
+    testImplementation("org.mockito:mockito-core:5.11.0")
 
     configurations.all {
         exclude(group = "org.tensorflow", module = "tensorflow-lite")

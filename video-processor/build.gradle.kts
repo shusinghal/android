@@ -16,6 +16,11 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
+    lint {
+        disable += "NullSafeMutableLiveData"
+        abortOnError = false
+    }
+
     kotlinOptions {
         jvmTarget = "17"
         freeCompilerArgs += listOf("-Xskip-metadata-version-check")

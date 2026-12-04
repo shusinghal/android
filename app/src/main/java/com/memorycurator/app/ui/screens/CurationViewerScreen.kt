@@ -198,7 +198,8 @@ fun CurationViewerScreen(
     onToggleAction: (Long) -> Unit,
     onDismiss: () -> Unit,
     onFavorite: (CuratedResult) -> Unit = {},
-    onEditComplete: () -> Unit = {}
+    onEditComplete: () -> Unit = {},
+    onDeleteRequested: ((List<Long>) -> Unit)? = null
 ) {
     if (results.isEmpty()) return
 
@@ -862,7 +863,15 @@ fun CurationViewerScreen(
 
                         // 4. Delete
                         IconButton(
-                            onClick = { activeItem?.let { requestTrash(it.photo.contentUri) } },
+                            onClick = {
+                                activeItem?.let { item ->
+                                    if (onDeleteRequested != null) {
+                                        onDeleteRequested(listOf(item.photo.id))
+                                    } else {
+                                        requestTrash(item.photo.contentUri)
+                                    }
+                                }
+                            },
                             modifier = Modifier.size(36.dp)
                         ) {
                             Icon(

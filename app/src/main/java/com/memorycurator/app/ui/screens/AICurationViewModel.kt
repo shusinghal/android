@@ -1,6 +1,7 @@
 package com.memorycurator.app.ui.screens
 
 import android.app.RecoverableSecurityException
+import android.content.ContentUris
 import android.content.Context
 import android.net.Uri
 import android.os.Build
@@ -232,12 +233,13 @@ class AICurationViewModel(
                     return@launch // finally block resets _isAnalyzing
                 }
 
-                // 2. Run AI Analysis with real-time updates
+                // 2. Run AI Analysis with real-time updates (images only)
                 val isDeep = UserPreferences(context).isDeepAnalysisEnabled
+                val photosToAnalyze = photos.filter { !it.isVideo }
                 val fullAnalysis = withContext(Dispatchers.Default) {
                     imageCurator.analyzePhotos(
                         context = context,
-                        photos = photos,
+                        photos = photosToAnalyze,
                         isDeepAnalysis = isDeep,
                         onProgress = { current, total ->
                             _progress.value = CurationProgress(current, total, current.toFloat() / total)
@@ -414,13 +416,11 @@ class AICurationViewModel(
     fun deletePhotos(photoIds: List<Long>, context: Context) {
         if (photoIds.isEmpty() || _deleteRequest.value != null) return
         val ids = photoIds.distinct()
-        val resultUris = _analysisResults.value
-            .filter { it.photo.id in ids }
-            .map { it.photo.contentUri }
-        val sessionUris = allPhotosFromSession
-            .filter { it.id in ids }
-            .map { it.contentUri }
-        val uris = (resultUris + sessionUris).distinct()
+        val resultMap = _analysisResults.value.associate { it.photo.id to it.photo.contentUri }
+        val sessionMap = allPhotosFromSession.associate { it.id to it.contentUri }
+        val uris = ids.map { id ->
+            resultMap[id] ?: sessionMap[id] ?: ContentUris.withAppendedId(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, id)
+        }.distinct()
         if (uris.isEmpty()) return
 
         // Keep database rows until Android confirms the physical deletion.
@@ -453,6 +453,7 @@ class AICurationViewModel(
                     delay(300)
                     mediaIndexer.indexMedia()
                 }
+                _selectedIds.value = emptySet()
                 toggleSelectionMode(false)
             } finally {
                 _isSyncing.value = false
