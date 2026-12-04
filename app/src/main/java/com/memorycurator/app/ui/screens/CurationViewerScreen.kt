@@ -863,20 +863,6 @@ fun CurationViewerScreen(
             // LAYER 7: Floating Badges (Always on Top) - REMOVED TO PREVENT COLLISION
             // Score and Reason moved to Header (Layer 6)
 
-            /*
-            if (showDeleteConfirmation && activeItem != null) {
-                DeleteConfirmationDialog(
-                    itemCount = 1,
-                    onConfirm = {
-                        showDeleteConfirmation = false
-                        requestTrash(activeItem.photo.contentUri)
-                    },
-                    onDismiss = {
-                        showDeleteConfirmation = false
-                    }
-                )
-            }
-            */
         }
     }
 }
