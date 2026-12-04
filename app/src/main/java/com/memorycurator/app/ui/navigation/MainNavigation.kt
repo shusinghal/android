@@ -241,7 +241,8 @@ fun MainNavigationContent(
                             onBestTakesClick = { onTimelineGroupSelected(it, true) },
                             repository = mediaRepository,
                             mediaIndexer = mediaIndexer,
-                            initialBestTakesActive = isBestTakesTriggered
+                            initialBestTakesActive = isBestTakesTriggered,
+                                selectedRoute = selectedRoute
                         )
                     } else {
                         TimelineScreen(
@@ -263,7 +264,8 @@ fun MainNavigationContent(
                                 onBestTakesClick = { onAlbumGroupSelected(it, true) },
                                 repository = mediaRepository,
                                 mediaIndexer = mediaIndexer,
-                                initialBestTakesActive = isBestTakesTriggered
+                                initialBestTakesActive = isBestTakesTriggered,
+                                selectedRoute = selectedRoute
                             )
                         } else {
                             AlbumsScreen(
@@ -293,7 +295,8 @@ fun MainNavigationContent(
                                 onBestTakesClick = { onMapGroupSelected(it, true) },
                                 repository = mediaRepository,
                                 mediaIndexer = mediaIndexer,
-                                initialBestTakesActive = isBestTakesTriggered
+                                initialBestTakesActive = isBestTakesTriggered,
+                                selectedRoute = selectedRoute
                             )
                         } else {
                             MapsScreen(
