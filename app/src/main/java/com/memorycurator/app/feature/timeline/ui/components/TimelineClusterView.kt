@@ -85,12 +85,102 @@ fun TimelineClusterView(
         }
     }
 
+    val allPhotoIds = remember(clusters) {
+        clusters.flatMap { it.allClusterPhotos }.map { it.photo.id }.distinct()
+    }
+    val allRejectIds = remember(clusters) {
+        clusters.flatMap { cluster ->
+            cluster.allClusterPhotos
+                .filter { !it.isBestTake && it.photo.id != cluster.bestTake.photo.id }
+                .map { it.photo.id }
+        }.distinct()
+    }
+    var showGlobalMenu by remember { mutableStateOf(false) }
+
     LazyColumn(
         modifier = modifier.fillMaxSize(),
         state = state,
         contentPadding = PaddingValues(top = topPadding, bottom = 120.dp, start = 8.dp, end = 8.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
+        item(key = "selection_actions_header") {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 8.dp, vertical = 2.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (isSelectionMode || selectedIds.isNotEmpty()) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = "${selectedIds.size} selected",
+                            color = Color(0xFF28313B),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Spacer(modifier = Modifier.width(10.dp))
+                        TextButton(
+                            onClick = { onSelectPhotos(allPhotoIds) },
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+                        ) {
+                            Text("Select all", fontSize = 12.sp)
+                        }
+                        TextButton(
+                            onClick = { onDeselectPhotos(allPhotoIds) },
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+                        ) {
+                            Text("Cancel", fontSize = 12.sp, color = Color(0xFFB3261E))
+                        }
+                    }
+                } else {
+                    Spacer(modifier = Modifier.weight(1f))
+                }
+
+                Box {
+                    IconButton(
+                        onClick = { showGlobalMenu = true },
+                        modifier = Modifier.size(36.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.MoreVert,
+                            contentDescription = "Selection actions for all moments",
+                            tint = Color(0xFF39434E)
+                        )
+                    }
+                    DropdownMenu(
+                        expanded = showGlobalMenu,
+                        onDismissRequest = { showGlobalMenu = false },
+                        modifier = Modifier.background(Color.White)
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text("Select all photos", color = Color(0xFF111115)) },
+                            onClick = {
+                                showGlobalMenu = false
+                                onSelectPhotos(allPhotoIds)
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Select rejects across all moments", color = Color(0xFF111115)) },
+                            enabled = allRejectIds.isNotEmpty(),
+                            onClick = {
+                                showGlobalMenu = false
+                                onSelectPhotos(allRejectIds)
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Clear selection", color = Color(0xFF111115)) },
+                            enabled = selectedIds.isNotEmpty(),
+                            onClick = {
+                                showGlobalMenu = false
+                                onDeselectPhotos(allPhotoIds)
+                            }
+                        )
+                    }
+                }
+            }
+        }
+
         itemsIndexed(clusters, key = { _, cluster -> cluster.id }) { index, cluster ->
             ClusterGlassCard(
                 cluster = cluster,
@@ -127,18 +217,12 @@ private fun ClusterGlassCard(
     onDeselectPhotos: (List<Long>) -> Unit,
     onPhotoClick: (CuratedResult) -> Unit
 ) {
-    var showContextMenu by remember { mutableStateOf(false) }
-
     // Strictly enforce !isBestTake and exclude bestTake ID to prevent skipping wrong items
     val allRejects = remember(cluster) {
         cluster.allClusterPhotos
             .filter { !it.isBestTake && it.photo.id != cluster.bestTake.photo.id }
             .map { it.photo.id }
     }
-    val allClusterIds = remember(cluster) {
-        cluster.allClusterPhotos.map { it.photo.id }
-    }
-
     val allRejectsSelected = remember(selectedIds, allRejects) {
         allRejects.isNotEmpty() && allRejects.all { selectedIds.contains(it) }
     }
@@ -155,7 +239,7 @@ private fun ClusterGlassCard(
     Box(modifier = Modifier.fillMaxWidth()) {
         App3DCard(isEven = isEven) {
             Column {
-                // Compact action row: keep controls close to the photo collage.
+                // Reject selection is intentionally scoped to this moment only.
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -201,50 +285,6 @@ private fun ClusterGlassCard(
                                     letterSpacing = 0.1.sp
                                 )
                             }
-                        }
-                    }
-
-                    // The overflow menu is now visibly discoverable and opens on tap.
-                    Box {
-                        IconButton(
-                            onClick = { showContextMenu = true },
-                            modifier = Modifier.size(32.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.MoreVert,
-                                contentDescription = "More moment actions",
-                                tint = Color(0xFF39434E),
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-
-                        DropdownMenu(
-                            expanded = showContextMenu,
-                            onDismissRequest = { showContextMenu = false },
-                            modifier = Modifier.background(Color.White)
-                        ) {
-                            DropdownMenuItem(
-                                text = { Text("Select All in Moment", color = Color(0xFF111115)) },
-                                onClick = {
-                                    showContextMenu = false
-                                    onSelectPhotos(allClusterIds)
-                                }
-                            )
-                            DropdownMenuItem(
-                                text = { Text("Select Rejects Only (Protect Best Take)", color = Color(0xFF111115)) },
-                                enabled = allRejects.isNotEmpty(),
-                                onClick = {
-                                    showContextMenu = false
-                                    onSelectPhotos(allRejects)
-                                }
-                            )
-                            DropdownMenuItem(
-                                text = { Text("Deselect Moment", color = Color(0xFF111115)) },
-                                onClick = {
-                                    showContextMenu = false
-                                    onDeselectPhotos(allClusterIds)
-                                }
-                            )
                         }
                     }
                 }
