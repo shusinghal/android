@@ -294,11 +294,10 @@ class AICurationViewModel(
                 val item = currentList[index]
                 val newState = !item.isBestTake
 
-                // If user is unchecking a best take, mark it as MANUAL ("Your choice")
-                // If it was un-analyzed (-1f), mark as MANUAL as well.
-                val newScore = if (item.score == -1f) 1.0f else item.score
+                // Manual selection is not an AI quality score. Preserve -1f for unanalyzed photos.
+                val newScore = item.score
                 val newReason = if (!newState || item.score == -1f) {
-                    RejectionReason.MANUAL 
+                    RejectionReason.MANUAL
                 } else {
                     item.rejectionReason
                 }
