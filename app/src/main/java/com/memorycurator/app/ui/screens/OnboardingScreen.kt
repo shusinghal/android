@@ -45,36 +45,25 @@ fun OnboardingScreen(onContinue: () -> Unit) {
     val context = LocalContext.current
     var showPermissionDialog by remember { mutableStateOf(false) }
 
-    // Notification access is optional and is intentionally not requested during onboarding.
-    // Android 14+ supports limited photo access through READ_MEDIA_VISUAL_USER_SELECTED.
-    val mediaPermissions = when {
-        Build.VERSION.SDK_INT >= 34 -> arrayOf(
+    val permissions = if (Build.VERSION.SDK_INT >= 33) {
+        val list = mutableListOf(
             Manifest.permission.READ_MEDIA_IMAGES,
-            "android.permission.READ_MEDIA_VISUAL_USER_SELECTED"
+            Manifest.permission.POST_NOTIFICATIONS
         )
-        Build.VERSION.SDK_INT >= 33 -> arrayOf(Manifest.permission.READ_MEDIA_IMAGES)
-        else -> arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE)
-    }
-
-    val settingsLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.StartActivityForResult()
-    ) {
-        if (hasGalleryAccess(context)) {
-            showPermissionDialog = false
-            onContinue()
+        if (Build.VERSION.SDK_INT >= 34) {
+            list.add("android.permission.READ_MEDIA_VISUAL_USER_SELECTED")
         }
+        list.toTypedArray()
+    } else {
+        arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE)
     }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
-    ) {
-        // Check the actual resulting access state. Do not treat an unrelated or partial
-        // permission result as success unless Android confirms gallery access.
-        if (hasGalleryAccess(context)) {
-            showPermissionDialog = false
+    ) { granted ->
+        showPermissionDialog = false
+        if (granted.values.any { it }) {
             onContinue()
-        } else {
-            showPermissionDialog = false
         }
     }
 
@@ -82,13 +71,13 @@ fun OnboardingScreen(onContinue: () -> Unit) {
         MediaPermissionDialog(
             onDismiss = { showPermissionDialog = false },
             onGrant = {
-                permissionLauncher.launch(mediaPermissions)
+                permissionLauncher.launch(permissions)
             },
             onOpenSettings = {
                 val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
                     data = Uri.fromParts("package", context.packageName, null)
                 }
-                settingsLauncher.launch(intent)
+                context.startActivity(intent)
             }
         )
     }
@@ -116,7 +105,7 @@ fun OnboardingScreen(onContinue: () -> Unit) {
             Spacer(modifier = Modifier.height(24.dp))
 
             Text(
-                text = "Welcome to Footage",
+                text = "Welcome to MemoryCurator",
                 color = Color.White,
                 fontSize = 28.sp,
                 fontWeight = FontWeight.Bold,
@@ -157,7 +146,10 @@ fun OnboardingScreen(onContinue: () -> Unit) {
             // The main action button
             Button(
                 onClick = {
-                    if (hasGalleryAccess(context)) {
+                    val allGranted = permissions.all {
+                        ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED
+                    }
+                    if (allGranted) {
                         onContinue()
                     } else {
                         showPermissionDialog = true
@@ -180,22 +172,6 @@ fun OnboardingScreen(onContinue: () -> Unit) {
                 )
             }
         }
-    }
-}
-
-
-private fun hasGalleryAccess(context: android.content.Context): Boolean {
-    val permissionsToCheck = when {
-        Build.VERSION.SDK_INT >= 34 -> listOf(
-            Manifest.permission.READ_MEDIA_IMAGES,
-            "android.permission.READ_MEDIA_VISUAL_USER_SELECTED"
-        )
-        Build.VERSION.SDK_INT >= 33 -> listOf(Manifest.permission.READ_MEDIA_IMAGES)
-        else -> listOf(Manifest.permission.READ_EXTERNAL_STORAGE)
-    }
-
-    return permissionsToCheck.any { permission ->
-        ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
     }
 }
 
@@ -232,7 +208,7 @@ fun MediaPermissionDialog(
                 )
                 Spacer(modifier = Modifier.height(12.dp))
                 Text(
-                    text = "Footage needs access to your photos to help you find your best shots using on-device AI. Your photos stay on your device.",
+                    text = "MemoryCurator needs access to your photos to help you find your best memories using on-device AI. Your photos never leave your device.",
                     color = Color.White.copy(alpha = 0.75f),
                     fontSize = 14.sp,
                     textAlign = TextAlign.Center,
