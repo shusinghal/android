@@ -337,10 +337,10 @@ private fun ClusterPhotoItem(
         if (scoreInt != -1 || isBestTake) {
             Surface(
                 modifier = Modifier
-                    .padding(4.dp)
+                    .padding(5.dp)
                     .align(Alignment.TopStart),
-                color = Color.Black.copy(alpha = 0.75f),
-                shape = RoundedCornerShape(4.dp)
+                color = Color.Black.copy(alpha = 0.88f),
+                shape = RoundedCornerShape(6.dp)
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp),
@@ -350,14 +350,14 @@ private fun ClusterPhotoItem(
                         Text(
                             text = "✦ ",
                             color = bestTakeGreen,
-                            fontSize = 9.sp,
+                            fontSize = 10.sp,
                             fontWeight = FontWeight.Bold
                         )
                     }
                     if (scoreInt != -1) {
                         Text(
                             text = "$scoreInt",
-                            color = if (isBestTake) bestTakeGreen else Color.White,
+                            color = Color.White,
                             fontSize = 9.sp,
                             fontWeight = FontWeight.Bold
                         )
