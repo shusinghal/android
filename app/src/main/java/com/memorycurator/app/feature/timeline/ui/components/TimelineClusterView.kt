@@ -358,7 +358,7 @@ private fun ClusterPhotoItem(
                         Text(
                             text = "$scoreInt",
                             color = Color.White,
-                            fontSize = 9.sp,
+                            fontSize = 10.sp,
                             fontWeight = FontWeight.Bold
                         )
                     }
