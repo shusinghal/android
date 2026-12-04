@@ -1,5 +1,5 @@
 package com.memorycurator.app.feature.timeline.ui.components
-import androidx.compose.material3.TextButton
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -18,9 +18,11 @@ import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.SelectAll
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -83,102 +85,12 @@ fun TimelineClusterView(
         }
     }
 
-    val allPhotoIds = remember(clusters) {
-        clusters.flatMap { it.allClusterPhotos }.map { it.photo.id }.distinct()
-    }
-    val allRejectIds = remember(clusters) {
-        clusters.flatMap { cluster ->
-            cluster.allClusterPhotos
-                .filter { !it.isBestTake && it.photo.id != cluster.bestTake.photo.id }
-                .map { it.photo.id }
-        }.distinct()
-    }
-    var showGlobalMenu by remember { mutableStateOf(false) }
-
     LazyColumn(
         modifier = modifier.fillMaxSize(),
         state = state,
         contentPadding = PaddingValues(top = topPadding, bottom = 120.dp, start = 8.dp, end = 8.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        item(key = "selection_actions_header") {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 8.dp, vertical = 2.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                if (isSelectionMode || selectedIds.isNotEmpty()) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = "${selectedIds.size} selected",
-                            color = Color(0xFF28313B),
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        Spacer(modifier = Modifier.width(10.dp))
-                        TextButton(
-                            onClick = { onSelectPhotos(allPhotoIds) },
-                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
-                        ) {
-                            Text("Select all", fontSize = 12.sp)
-                        }
-                        TextButton(
-                            onClick = { onDeselectPhotos(allPhotoIds) },
-                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
-                        ) {
-                            Text("Cancel", fontSize = 12.sp, color = Color(0xFFB3261E))
-                        }
-                    }
-                } else {
-                    Spacer(modifier = Modifier.weight(1f))
-                }
-
-                Box {
-                    IconButton(
-                        onClick = { showGlobalMenu = true },
-                        modifier = Modifier.size(36.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.MoreVert,
-                            contentDescription = "Selection actions for all moments",
-                            tint = Color(0xFF39434E)
-                        )
-                    }
-                    DropdownMenu(
-                        expanded = showGlobalMenu,
-                        onDismissRequest = { showGlobalMenu = false },
-                        modifier = Modifier.background(Color.White)
-                    ) {
-                        DropdownMenuItem(
-                            text = { Text("Select all photos", color = Color(0xFF111115)) },
-                            onClick = {
-                                showGlobalMenu = false
-                                onSelectPhotos(allPhotoIds)
-                            }
-                        )
-                        DropdownMenuItem(
-                            text = { Text("Select rejects across all moments", color = Color(0xFF111115)) },
-                            enabled = allRejectIds.isNotEmpty(),
-                            onClick = {
-                                showGlobalMenu = false
-                                onSelectPhotos(allRejectIds)
-                            }
-                        )
-                        DropdownMenuItem(
-                            text = { Text("Clear selection", color = Color(0xFF111115)) },
-                            enabled = selectedIds.isNotEmpty(),
-                            onClick = {
-                                showGlobalMenu = false
-                                onDeselectPhotos(allPhotoIds)
-                            }
-                        )
-                    }
-                }
-            }
-        }
-
         itemsIndexed(clusters, key = { _, cluster -> cluster.id }) { index, cluster ->
             ClusterGlassCard(
                 cluster = cluster,
@@ -215,12 +127,18 @@ private fun ClusterGlassCard(
     onDeselectPhotos: (List<Long>) -> Unit,
     onPhotoClick: (CuratedResult) -> Unit
 ) {
+    var showContextMenu by remember { mutableStateOf(false) }
+
     // Strictly enforce !isBestTake and exclude bestTake ID to prevent skipping wrong items
     val allRejects = remember(cluster) {
         cluster.allClusterPhotos
             .filter { !it.isBestTake && it.photo.id != cluster.bestTake.photo.id }
             .map { it.photo.id }
     }
+    val allClusterIds = remember(cluster) {
+        cluster.allClusterPhotos.map { it.photo.id }
+    }
+
     val allRejectsSelected = remember(selectedIds, allRejects) {
         allRejects.isNotEmpty() && allRejects.all { selectedIds.contains(it) }
     }
@@ -234,76 +152,99 @@ private fun ClusterGlassCard(
         else -> "Select rejects"
     }
 
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .combinedClickable(
-                onClick = {},
-                onLongClick = { showContextMenu = true }
-            )
-    ) {
+    Box(modifier = Modifier.fillMaxWidth()) {
         App3DCard(isEven = isEven) {
-<<<<<<< HEAD
-<<<<<<< HEAD
             Column {
-                // Reject selection is intentionally scoped to this moment only.
-=======
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                // Minimalist Top Action Row with Borderless Select Rejects Pill
->>>>>>> parent of d3977af (Tighten timeline cluster card spacing and expose actions menu)
-=======
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                // Minimalist Top Action Row with Borderless Select Rejects Pill
->>>>>>> parent of d3977af (Tighten timeline cluster card spacing and expose actions menu)
+                // Compact action row: keep controls close to the photo collage.
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                        .padding(bottom = 8.dp),
                     horizontalArrangement = Arrangement.End,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Surface(
-                        onClick = {
-                            if (allRejectsSelected) {
-                                onDeselectPhotos(allRejects)
-                            } else {
-                                onSelectPhotos(allRejects)
+                    if (allRejects.isNotEmpty()) {
+                        Surface(
+                            onClick = {
+                                if (allRejectsSelected) {
+                                    onDeselectPhotos(allRejects)
+                                } else {
+                                    onSelectPhotos(allRejects)
+                                }
+                            },
+                            shape = RoundedCornerShape(9.dp),
+                            color = if (allRejectsSelected) Color(0xFFE8F5E9) else Color(0xFFF4F5F7),
+                            border = BorderStroke(
+                                1.dp,
+                                if (allRejectsSelected) Color(0xFFB7DDBD) else Color(0xFFD9DCE1)
+                            ),
+                            shadowElevation = 0.dp
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .defaultMinSize(minHeight = 30.dp)
+                                    .padding(horizontal = 9.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = if (allRejectsSelected) Icons.Default.CheckCircle else Icons.Default.SelectAll,
+                                    contentDescription = null,
+                                    tint = if (allRejectsSelected) Color(0xFF246B35) else Color(0xFF39434E),
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Spacer(modifier = Modifier.width(5.dp))
+                                Text(
+                                    text = pillText,
+                                    color = if (allRejectsSelected) Color(0xFF246B35) else Color(0xFF28313B),
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    letterSpacing = 0.1.sp
+                                )
                             }
-<<<<<<< HEAD
-<<<<<<< HEAD
-=======
-=======
->>>>>>> parent of d3977af (Tighten timeline cluster card spacing and expose actions menu)
-                        },
-                        shape = RoundedCornerShape(10.dp),
-                        color = if (allRejectsSelected) Color(0xFFE8F5E9) else Color(0xFFF4F5F7),
-                        border = BorderStroke(
-                            1.dp,
-                            if (allRejectsSelected) Color(0xFFB7DDBD) else Color(0xFFD9DCE1)
-                        ),
-                        shadowElevation = 0.dp
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .defaultMinSize(minHeight = 32.dp)
-                                .padding(horizontal = 11.dp, vertical = 5.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                        }
+                    }
+
+                    // The overflow menu is now visibly discoverable and opens on tap.
+                    Box {
+                        IconButton(
+                            onClick = { showContextMenu = true },
+                            modifier = Modifier.size(32.dp)
                         ) {
                             Icon(
-                                imageVector = if (allRejectsSelected) Icons.Default.CheckCircle else Icons.Default.SelectAll,
-                                contentDescription = null,
-                                tint = if (allRejectsSelected) Color(0xFF246B35) else Color(0xFF39434E),
-                                modifier = Modifier.size(14.dp)
+                                imageVector = Icons.Default.MoreVert,
+                                contentDescription = "More moment actions",
+                                tint = Color(0xFF39434E),
+                                modifier = Modifier.size(20.dp)
                             )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = pillText,
-                                color = if (allRejectsSelected) Color(0xFF246B35) else Color(0xFF28313B),
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                letterSpacing = 0.1.sp
+                        }
+
+                        DropdownMenu(
+                            expanded = showContextMenu,
+                            onDismissRequest = { showContextMenu = false },
+                            modifier = Modifier.background(Color.White)
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text("Select All in Moment", color = Color(0xFF111115)) },
+                                onClick = {
+                                    showContextMenu = false
+                                    onSelectPhotos(allClusterIds)
+                                }
                             )
->>>>>>> parent of d3977af (Tighten timeline cluster card spacing and expose actions menu)
+                            DropdownMenuItem(
+                                text = { Text("Select Rejects Only (Protect Best Take)", color = Color(0xFF111115)) },
+                                enabled = allRejects.isNotEmpty(),
+                                onClick = {
+                                    showContextMenu = false
+                                    onSelectPhotos(allRejects)
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Deselect Moment", color = Color(0xFF111115)) },
+                                onClick = {
+                                    showContextMenu = false
+                                    onDeselectPhotos(allClusterIds)
+                                }
+                            )
                         }
                     }
                 }
@@ -316,35 +257,6 @@ private fun ClusterGlassCard(
                     onPhotoClick = onPhotoClick
                 )
             }
-        }
-
-        // Context Menu
-        DropdownMenu(
-            expanded = showContextMenu,
-            onDismissRequest = { showContextMenu = false },
-            modifier = Modifier.background(Color.White)
-        ) {
-            DropdownMenuItem(
-                text = { Text("Select All in Moment", color = Color(0xFF111115)) },
-                onClick = {
-                    showContextMenu = false
-                    onSelectPhotos(allClusterIds)
-                }
-            )
-            DropdownMenuItem(
-                text = { Text("Select Rejects Only (Protect Best Take)", color = Color(0xFF111115)) },
-                onClick = {
-                    showContextMenu = false
-                    onSelectPhotos(allRejects)
-                }
-            )
-            DropdownMenuItem(
-                text = { Text("Deselect Moment", color = Color(0xFF111115)) },
-                onClick = {
-                    showContextMenu = false
-                    onDeselectPhotos(allClusterIds)
-                }
-            )
         }
     }
 }
