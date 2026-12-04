@@ -37,6 +37,7 @@ import com.memorycurator.app.feature.timeline.model.TimelineGroup
 import com.memorycurator.app.ui.components.App3DCard
 import com.memorycurator.app.ui.components.AppScreenLayout
 import com.memorycurator.app.ui.navigation.BottomNavItem
+import com.memorycurator.app.ui.navigation.LocalRouteSelection
 import com.memorycurator.app.ui.theme.GlassTheme
 import java.text.SimpleDateFormat
 import java.util.*
@@ -47,7 +48,7 @@ fun TimelineScreen(
     onGroupClick: (TimelineGroup) -> Unit,
     onBestTakesClick: (TimelineGroup) -> Unit,
     onRefresh: () -> Unit = {},
-    onRouteSelected: (String) -> Unit = {},
+    onRouteSelected: (String) -> Unit = LocalRouteSelection.current,
     state: LazyListState = rememberLazyListState(),
 ) {
     AppScreenLayout(
