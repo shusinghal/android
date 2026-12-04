@@ -96,7 +96,6 @@ fun TimelineDetailScreen(
     var isBestTakesActive by rememberSaveable { mutableStateOf(initialBestTakesActive) }
     var isClusterView by rememberSaveable { mutableStateOf(true) }
     var viewerSourceList by remember { mutableStateOf<List<CuratedResult>>(emptyList()) }
-    var showDeleteConfirmation by remember { mutableStateOf(false) }
 
     val context = LocalContext.current
     val navigator = LocalMediaNavigator.current
