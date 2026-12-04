@@ -2,8 +2,6 @@ package com.memorycurator.app.feature.timeline.ui
 
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
-import android.provider.MediaStore
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -119,6 +117,7 @@ fun TimelineDetailScreen(
 
     // Derived Category Slices
     val permissionRequest by viewModel?.permissionRequest?.collectAsState() ?: remember { mutableStateOf(null) }
+    val deleteRequest by viewModel?.deleteRequest?.collectAsState() ?: remember { mutableStateOf(null) }
     val favoriteRequest by viewModel?.favoriteRequest?.collectAsState() ?: remember { mutableStateOf(null) }
     val syncStatus by viewModel?.syncStatus?.collectAsState() ?: remember { mutableStateOf(null) }
     val snackbarHostState = remember { SnackbarHostState() }
@@ -186,19 +185,11 @@ fun TimelineDetailScreen(
     val deleteLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartIntentSenderForResult()
     ) { result ->
-        if (result.resultCode == android.app.Activity.RESULT_OK) {
-            viewModel?.deleteSelected()
-        }
+        viewModel?.onDeleteRequestResult(result.resultCode == android.app.Activity.RESULT_OK)
     }
 
-    fun requestTrash(uris: List<Uri>) {
-        if (uris.isEmpty()) return
-        try {
-            val pendingIntent = MediaStore.createTrashRequest(context.contentResolver, uris, true)
-            deleteLauncher.launch(IntentSenderRequest.Builder(pendingIntent.intentSender).build())
-        } catch (e: Exception) {
-            e.printStackTrace()
-        }
+    LaunchedEffect(deleteRequest) {
+        deleteRequest?.let { deleteLauncher.launch(it) }
     }
 
     LaunchedEffect(group.photos) {
@@ -755,8 +746,6 @@ fun TimelineDetailScreen(
                             onClick = {
                                 if (viewModel != null) {
                                     viewModel.deletePhotos(selectedIds.toList(), context)
-                                } else {
-                                    requestTrash(selectedPhotos.map { it.contentUri })
                                 }
                             },
                             enabled = selectedIds.isNotEmpty()
@@ -786,9 +775,6 @@ fun TimelineDetailScreen(
                 onDeleteRequested = { ids ->
                     if (viewModel != null) {
                         viewModel.deletePhotos(ids, context)
-                    } else {
-                        val uris = viewerSourceList.filter { it.photo.id in ids }.map { it.photo.contentUri }
-                        requestTrash(uris)
                     }
                 }
             )
