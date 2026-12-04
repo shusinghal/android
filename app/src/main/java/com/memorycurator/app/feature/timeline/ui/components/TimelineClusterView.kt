@@ -16,6 +16,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.SelectAll
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -143,9 +145,9 @@ private fun ClusterGlassCard(
     }
 
     val pillText = when {
-        allRejectsSelected -> "DESELECT REJECTS"
-        someRejectsSelected -> "PARTIALLY SELECTED"
-        else -> "SELECT REJECTS"
+        allRejectsSelected -> "Deselect rejects"
+        someRejectsSelected -> "Select remaining"
+        else -> "Select rejects"
     }
 
     Box(
@@ -162,7 +164,7 @@ private fun ClusterGlassCard(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 2.dp, vertical = 0.dp),
+                        .padding(horizontal = 8.dp, vertical = 6.dp),
                     horizontalArrangement = Arrangement.End,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -174,27 +176,33 @@ private fun ClusterGlassCard(
                                 onSelectPhotos(allRejects)
                             }
                         },
-                        shape = RoundedCornerShape(8.dp),
-                        color = if (allRejectsSelected) Color(0xFFE0E0E0) else Color(0xFFE8F5E9),
-                        shadowElevation = 1.dp
+                        shape = RoundedCornerShape(10.dp),
+                        color = if (allRejectsSelected) Color(0xFFE8F5E9) else Color(0xFFF4F5F7),
+                        border = BorderStroke(
+                            1.dp,
+                            if (allRejectsSelected) Color(0xFFB7DDBD) else Color(0xFFD9DCE1)
+                        ),
+                        shadowElevation = 0.dp
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                            modifier = Modifier
+                                .defaultMinSize(minHeight = 32.dp)
+                                .padding(horizontal = 11.dp, vertical = 5.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Icon(
-                                imageVector = Icons.Default.AutoAwesome,
+                                imageVector = if (allRejectsSelected) Icons.Default.CheckCircle else Icons.Default.SelectAll,
                                 contentDescription = null,
-                                tint = if (allRejectsSelected) Color(0xFF555560) else Color(0xFF2E7D32),
-                                modifier = Modifier.size(10.dp)
+                                tint = if (allRejectsSelected) Color(0xFF246B35) else Color(0xFF39434E),
+                                modifier = Modifier.size(14.dp)
                             )
-                            Spacer(modifier = Modifier.width(3.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
                             Text(
                                 text = pillText,
-                                color = if (allRejectsSelected) Color(0xFF555560) else Color(0xFF2E7D32),
-                                fontSize = 9.sp,
-                                fontWeight = FontWeight.Bold,
-                                letterSpacing = 0.3.sp
+                                color = if (allRejectsSelected) Color(0xFF246B35) else Color(0xFF28313B),
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                letterSpacing = 0.1.sp
                             )
                         }
                     }
@@ -303,7 +311,7 @@ private fun ClusterPhotoItem(
     }
 
     val scoreInt = if (result.score != -1f) (result.score * 100).toInt() else -1
-    val bestTakeGreen = Color(0xFF2E7D32)
+    val bestTakeGreen = Color(0xFFB9F6CA)
 
     Box(
         modifier = modifier
@@ -335,7 +343,7 @@ private fun ClusterPhotoItem(
                 shape = RoundedCornerShape(4.dp)
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
+                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     if (isBestTake) {
