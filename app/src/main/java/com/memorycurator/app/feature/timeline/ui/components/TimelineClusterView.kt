@@ -260,6 +260,7 @@ private fun PassportCollageContent(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ClusterPhotoItem(
     result: CuratedResult,
