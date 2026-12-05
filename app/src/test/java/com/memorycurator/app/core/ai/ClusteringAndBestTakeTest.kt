@@ -11,56 +11,38 @@ class ClusteringAndBestTakeTest {
     private fun mockUri(id: Long): Uri = Mockito.mock(Uri::class.java)
 
     @Test
-    fun testBestTakeSelection_selectsOnlyEligiblePhotoAboveThreshold() {
+    fun bestTakePolicy_selectsHighestEligiblePhotoAboveThreshold() {
         val p1 = MediaPhoto(1L, mockUri(1L), 1000L, 1000L)
         val p2 = MediaPhoto(2L, mockUri(2L), 1001L, 1001L)
         val p3 = MediaPhoto(3L, mockUri(3L), 1002L, 1002L)
 
-        val r1 = CuratedResult(p1, score = 0.85f, isBestTake = false, rejectionReason = RejectionReason.NONE)
-        val r2 = CuratedResult(p2, score = 0.90f, isBestTake = false, rejectionReason = RejectionReason.EYES_CLOSED) // Rejected
-        val r3 = CuratedResult(p3, score = 0.60f, isBestTake = false, rejectionReason = RejectionReason.NONE) // Below threshold
+        val results = listOf(
+            CuratedResult(p1, 0.85f, false),
+            CuratedResult(p2, 0.90f, false, RejectionReason.EYES_CLOSED),
+            CuratedResult(p3, 0.60f, false)
+        )
 
-        val items = listOf(r1, r2, r3)
-
-        val eligible = items.filter { it.rejectionReason == RejectionReason.NONE }
-        val topCandidate = eligible.maxByOrNull { it.score }
-        val best = topCandidate?.takeIf { it.score >= 0.70f }
-
-        assertNotNull(best)
-        assertEquals(1L, best?.photo?.id)
-        assertEquals(0.85f, best?.score ?: 0f, 0.001f)
+        assertEquals(1L, BestTakePolicy.selectBestTake(results)?.photo?.id)
     }
 
     @Test
-    fun testBestTakeSelection_noBestTakeWhenAllRejected() {
-        val p1 = MediaPhoto(1L, mockUri(1L), 1000L, 1000L)
-        val p2 = MediaPhoto(2L, mockUri(2L), 1001L, 1001L)
+    fun bestTakePolicy_returnsNullWhenEveryPhotoIsRejected() {
+        val results = listOf(
+            CuratedResult(MediaPhoto(1L, mockUri(1L), 1000L, 1000L), 0.80f, false, RejectionReason.BLURRY),
+            CuratedResult(MediaPhoto(2L, mockUri(2L), 1001L, 1001L), 0.85f, false, RejectionReason.EYES_CLOSED)
+        )
 
-        val r1 = CuratedResult(p1, score = 0.80f, isBestTake = false, rejectionReason = RejectionReason.BLURRY)
-        val r2 = CuratedResult(p2, score = 0.85f, isBestTake = false, rejectionReason = RejectionReason.EYES_CLOSED)
-
-        val items = listOf(r1, r2)
-        val eligible = items.filter { it.rejectionReason == RejectionReason.NONE }
-        val topCandidate = eligible.maxByOrNull { it.score }
-        val best = topCandidate?.takeIf { it.score >= 0.70f }
-
-        assertNull(best)
+        assertNull(BestTakePolicy.selectBestTake(results))
     }
 
     @Test
-    fun testBestTakeSelection_noBestTakeWhenHighestScoreBelowThreshold() {
-        val p1 = MediaPhoto(1L, mockUri(1L), 1000L, 1000L)
-        val p2 = MediaPhoto(2L, mockUri(2L), 1001L, 1001L)
+    fun bestTakePolicy_returnsNullWhenAllScoresAreBelowSeventy() {
+        val results = listOf(
+            CuratedResult(MediaPhoto(1L, mockUri(1L), 1000L, 1000L), 0.69f, false),
+            CuratedResult(MediaPhoto(2L, mockUri(2L), 1001L, 1001L), 0.50f, false)
+        )
 
-        val r1 = CuratedResult(p1, score = 0.65f, isBestTake = false, rejectionReason = RejectionReason.NONE)
-        val r2 = CuratedResult(p2, score = 0.50f, isBestTake = false, rejectionReason = RejectionReason.NONE)
-
-        val items = listOf(r1, r2)
-        val eligible = items.filter { it.rejectionReason == RejectionReason.NONE }
-        val topCandidate = eligible.maxByOrNull { it.score }
-        val best = topCandidate?.takeIf { it.score >= 0.70f }
-
-        assertNull(best)
+        assertNull(BestTakePolicy.selectBestTake(results))
     }
 
     @Test
