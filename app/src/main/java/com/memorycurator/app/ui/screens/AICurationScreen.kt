@@ -431,7 +431,7 @@ fun CurationPhotoCard(
                         .align(Alignment.BottomCenter)
                         .padding(bottom = 6.dp, start = 6.dp, end = 6.dp)
                         .fillMaxWidth(),
-                    color = Color.Black.copy(alpha = 0.7f),
+                    color = Color.Black.copy(alpha = 0.88f),
                     shape = RoundedCornerShape(8.dp)
                 ) {
                     Column(
@@ -461,8 +461,8 @@ fun CurationPhotoCard(
                                     if (label != null) {
                                         Text(
                                             text = label.uppercase(),
-                                            color = Color.White.copy(alpha = 0.9f),
-                                            fontSize = 7.sp,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            fontSize = 9.sp,
                                             fontWeight = FontWeight.Bold,
                                             letterSpacing = 0.5.sp
                                         )
@@ -490,8 +490,8 @@ fun CurationPhotoCard(
                                     Spacer(modifier = Modifier.width(2.dp))
                                     Text(
                                         text = "${(result.score * 100).toInt()}",
-                                        color = if (isHigh) softGreen else Color.White,
-                                        fontSize = 9.sp,
+                                        color = if (isHigh) softGreen else MaterialTheme.colorScheme.onSurface,
+                                        fontSize = 11.sp,
                                         fontWeight = FontWeight.Black
                                     )
                                 }
@@ -507,9 +507,9 @@ fun CurationPhotoCard(
                             )
                             Text(
                                 text = result.aiDescription,
-                                color = Color.White,
-                                fontSize = 8.sp,
-                                lineHeight = 9.sp,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                fontSize = 10.sp,
+                                lineHeight = 12.sp,
                                 fontWeight = FontWeight.Medium,
                                 maxLines = 2,
                                 modifier = Modifier.fillMaxWidth()
@@ -646,10 +646,10 @@ fun CurationHeader(
             }
             
             Column(modifier = Modifier.weight(1f)) {
-                Text("Smart Review", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                Text("Smart Review", color = MaterialTheme.colorScheme.onSurface, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                 Text(
                     text = if (isSyncing) "Syncing gallery..." else if (isAnalyzing) "Processing..." else "AI Analysis Complete",
-                    color = if (isSyncing) MaterialTheme.colorScheme.primary else Color.White.copy(alpha = 0.6f),
+                    color = if (isSyncing) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                     fontSize = 12.sp
                 )
             }
@@ -659,7 +659,7 @@ fun CurationHeader(
                     onClick = onSyncAll,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f),
-                        contentColor = Color.White
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer
                     ),
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
                     modifier = Modifier.height(32.dp),
@@ -721,7 +721,7 @@ fun SectionHeader(
     ) {
         Icon(icon, null, tint = Color.White, modifier = Modifier.size(20.dp))
         Spacer(Modifier.width(8.dp))
-        Text(title, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+        Text(title, color = MaterialTheme.colorScheme.onSurface, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
         action()
     }
 }
