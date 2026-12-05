@@ -78,6 +78,51 @@ data class CuratedResult(
     val mainFaceCount: Int = 0
 )
 
+/**
+ * Shared policy for choosing one keeper from a similarity cluster.
+ * A keeper must pass both the quality threshold and all existing rejection checks.
+ */
+internal object BestTakePolicy {
+    fun selectBestTake(
+        items: List<CuratedResult>,
+        threshold: Float = 0.70f
+    ): CuratedResult? = items
+        .asSequence()
+        .filter { it.rejectionReason == RejectionReason.NONE && it.score >= threshold }
+        .maxByOrNull { it.score }
+}
+
+/**
+ * ML Kit eye-open probabilities can be unreliable when the face is pitched down
+ * or the eyes are partially occluded. Only classify a blink when both eyes are
+ * confidently closed and the face is approximately frontal.
+ */
+internal object EyeStatePolicy {
+    private const val CLOSED_EYE_MAX = 0.15f
+    private const val MAX_NEUTRAL_PITCH_DEGREES = 15f
+
+    fun isConfidentlyClosed(
+        leftEyeOpenProbability: Float?,
+        rightEyeOpenProbability: Float?,
+        headEulerAngleX: Float
+    ): Boolean {
+        if (leftEyeOpenProbability == null || rightEyeOpenProbability == null) return false
+        if (kotlin.math.abs(headEulerAngleX) > MAX_NEUTRAL_PITCH_DEGREES) return false
+        return leftEyeOpenProbability <= CLOSED_EYE_MAX &&
+            rightEyeOpenProbability <= CLOSED_EYE_MAX
+    }
+
+    fun expressionEyeScore(
+        leftEyeOpenProbability: Float?,
+        rightEyeOpenProbability: Float?,
+        headEulerAngleX: Float
+    ): Float {
+        if (leftEyeOpenProbability == null || rightEyeOpenProbability == null) return 0.7f
+        if (kotlin.math.abs(headEulerAngleX) > MAX_NEUTRAL_PITCH_DEGREES) return 0.7f
+        return (leftEyeOpenProbability + rightEyeOpenProbability) / 2f
+    }
+}
+
 interface ImageCurator {
     suspend fun analyzePhotos(context: Context, photos: List<MediaPhoto>, isDeepAnalysis: Boolean = false, onProgress: (Int, Int) -> Unit, onResult: (CuratedResult) -> Unit = {}): List<CuratedResult>
     fun close()
@@ -245,16 +290,22 @@ class ImageCuratorImpl : ImageCurator {
             if (items.size == 1) return@flatMap items
             val eligible = items.filter { it.rejectionReason == RejectionReason.NONE }
             val topCandidate = eligible.maxByOrNull { it.score }
-            val best = topCandidate?.takeIf { it.score >= KEEPER_SCORE_THRESHOLD }
+            val best = BestTakePolicy.selectBestTake(items, KEEPER_SCORE_THRESHOLD)
+            val bestId = best?.photo?.id
+            val topCandidateId = topCandidate?.photo?.id
             val cid = "cluster_${items.first().photo.id}"
             items.map { item ->
                 val reason = when {
-                    item == best -> item.rejectionReason
-                    item == topCandidate -> RejectionReason.LOW_QUALITY
+                    item.photo.id == bestId -> RejectionReason.NONE
+                    item.photo.id == topCandidateId && best == null -> RejectionReason.LOW_QUALITY
                     item.rejectionReason == RejectionReason.NONE -> RejectionReason.DUPLICATE
                     else -> item.rejectionReason
                 }
-                item.copy(clusterId = cid, isBestTake = item == best, rejectionReason = reason)
+                item.copy(
+                    clusterId = cid,
+                    isBestTake = item.photo.id == bestId,
+                    rejectionReason = reason
+                )
             }
         }
     }
@@ -294,9 +345,23 @@ class ImageCuratorImpl : ImageCurator {
         if (faces.isNotEmpty()) {
             var total = 0f
             for (f in faces) {
-                val eyes = ((f.leftEyeOpenProbability ?: 1f) + (f.rightEyeOpenProbability ?: 1f)) / 2f
-                if (eyes < 0.45f) eyesClosed++
-                total += (if (eyes > 0.5f) 0.7f + (f.smilingProbability ?: 0f) * 0.3f else eyes)
+                val leftEye = f.leftEyeOpenProbability
+                val rightEye = f.rightEyeOpenProbability
+                val confidentlyClosed = EyeStatePolicy.isConfidentlyClosed(
+                    leftEye, rightEye, f.headEulerAngleX
+                )
+                if (confidentlyClosed) eyesClosed++
+
+                // A downward/tilted face is not evidence of a blink. Do not
+                // penalize uncertain eye estimates for non-frontal faces.
+                val eyes = EyeStatePolicy.expressionEyeScore(
+                    leftEye, rightEye, f.headEulerAngleX
+                )
+                total += if (eyes > 0.5f) {
+                    0.7f + (f.smilingProbability ?: 0f) * 0.3f
+                } else {
+                    eyes
+                }
             }
             exprScore = total / faces.size
         }
