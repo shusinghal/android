@@ -225,7 +225,8 @@ class ImageCuratorImpl : ImageCurator {
 
                         val result = CuratedResult(
                             photo = photo, score = eval.score,
-                            isBestTake = eval.score >= KEEPER_SCORE_THRESHOLD && eval.reason == RejectionReason.NONE,
+                            // Best Take is assigned only after similarity clustering.
+                            isBestTake = false,
                             rejectionReason = if (eval.score < KEEPER_SCORE_THRESHOLD && eval.reason == RejectionReason.NONE) RejectionReason.LOW_QUALITY else eval.reason,
                             aiDescription = buildDescription(subject, allLabels, isDeepAnalysis, nanoEngine, orientedBitmap),
                             breakdown = eval.breakdown, mainFaceCount = mainFaces.size
@@ -242,8 +243,12 @@ class ImageCuratorImpl : ImageCurator {
             }
         }.awaitAll()
 
-        // Pass 2: DSU Clustering with Disentangled Background Logic
-        applyDisentangledClustering(analyzedResults, metadataCache, isDeepAnalysis)
+        // Pass 2: cluster first, then publish final keeper decisions. Publishing
+        // preliminary per-photo winners would briefly mark several similar photos
+        // as Best Take before the cluster has been evaluated.
+        val finalResults = applyDisentangledClustering(analyzedResults, metadataCache, isDeepAnalysis)
+        finalResults.forEach(onResult)
+        finalResults
     }
 
     private fun applyDisentangledClustering(results: List<CuratedResult>, cache: Map<Long, PhotoMetadata>, isDeep: Boolean): List<CuratedResult> {
@@ -287,7 +292,16 @@ class ImageCuratorImpl : ImageCurator {
         for (i in sorted.indices) clusters.getOrPut(find(i)) { mutableListOf() }.add(sorted[i])
 
         return clusters.values.flatMap { items ->
-            if (items.size == 1) return@flatMap items
+            if (items.size == 1) {
+                val only = items.single()
+                val best = BestTakePolicy.selectBestTake(items, KEEPER_SCORE_THRESHOLD)
+                return@flatMap listOf(
+                    only.copy(
+                        clusterId = "cluster_${only.photo.id}",
+                        isBestTake = best?.photo?.id == only.photo.id
+                    )
+                )
+            }
             val eligible = items.filter { it.rejectionReason == RejectionReason.NONE }
             val topCandidate = eligible.maxByOrNull { it.score }
             val best = BestTakePolicy.selectBestTake(items, KEEPER_SCORE_THRESHOLD)
