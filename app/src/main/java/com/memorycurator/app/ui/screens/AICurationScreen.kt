@@ -471,7 +471,7 @@ fun CurationPhotoCard(
                                     Text(
                                         text = "KEEPER",
                                         color = softGreen,
-                                        fontSize = 7.sp,
+                                        fontSize = 9.sp,
                                         fontWeight = FontWeight.Black,
                                         letterSpacing = 0.5.sp
                                     )
@@ -557,7 +557,7 @@ fun CurationHeader(
             }
             Text(
                 "$selectedCount Selected",
-                color = Color.White,
+                color = MaterialTheme.colorScheme.onSurface,
                 fontSize = 18.sp,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.weight(1f)
@@ -585,8 +585,8 @@ fun CurationHeader(
                     val selectedPhotos = analysisResults.filter { it.photo.id in selectedIds }
                     
                     DropdownMenuItem(
-                        text = { Text("Favorite", color = Color.White) },
-                        leadingIcon = { Icon(Icons.Default.FavoriteBorder, null, tint = Color.White) },
+                        text = { Text("Favorite", color = MaterialTheme.colorScheme.onSurface) },
+                        leadingIcon = { Icon(Icons.Default.FavoriteBorder, null, tint = MaterialTheme.colorScheme.onSurface) },
                         onClick = {
                             showMenu = false
                             viewModel.toggleFavorite(context, selectedPhotos.map { it.photo }, true)
@@ -594,8 +594,8 @@ fun CurationHeader(
                     )
                     if (selectedIds.size == 1) {
                         DropdownMenuItem(
-                            text = { Text("Edit", color = Color.White) },
-                            leadingIcon = { Icon(Icons.Default.Edit, null, tint = Color.White) },
+                            text = { Text("Edit", color = MaterialTheme.colorScheme.onSurface) },
+                            leadingIcon = { Icon(Icons.Default.Edit, null, tint = MaterialTheme.colorScheme.onSurface) },
                             onClick = {
                                 showMenu = false
                                 try {
@@ -611,8 +611,8 @@ fun CurationHeader(
                             }
                         )
                         DropdownMenuItem(
-                            text = { Text("Set as Wallpaper", color = Color.White) },
-                            leadingIcon = { Icon(Icons.Default.Wallpaper, null, tint = Color.White) },
+                            text = { Text("Set as Wallpaper", color = MaterialTheme.colorScheme.onSurface) },
+                            leadingIcon = { Icon(Icons.Default.Wallpaper, null, tint = MaterialTheme.colorScheme.onSurface) },
                             onClick = {
                                 showMenu = false
                                 selectedPhotos.firstOrNull()?.photo?.let { photo ->
@@ -622,14 +622,14 @@ fun CurationHeader(
                         )
                     }
                     DropdownMenuItem(
-                        text = { Text("Print", color = Color.White) },
-                        leadingIcon = { Icon(Icons.Default.Print, null, tint = Color.White) },
+                        text = { Text("Print", color = MaterialTheme.colorScheme.onSurface) },
+                        leadingIcon = { Icon(Icons.Default.Print, null, tint = MaterialTheme.colorScheme.onSurface) },
                         onClick = {
                             showMenu = false
                             navigator.print(context, selectedPhotos.first().photo)
                         }
                     )
-                    HorizontalDivider(color = Color.White.copy(alpha = 0.1f))
+                    HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f))
                     DropdownMenuItem(
                         text = { Text("Delete", color = MaterialTheme.colorScheme.error) },
                         leadingIcon = { Icon(Icons.Default.Delete, null, tint = MaterialTheme.colorScheme.error) },
