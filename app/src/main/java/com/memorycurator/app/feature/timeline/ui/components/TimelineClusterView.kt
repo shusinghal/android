@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
+import com.memorycurator.app.core.ai.BestTakePolicy
 import com.memorycurator.app.core.ai.CuratedResult
 import com.memorycurator.app.data.media.MediaPhoto
 import com.memorycurator.app.ui.components.App3DCard
@@ -63,12 +64,14 @@ fun TimelineClusterView(
         }
 
         groupedMap.values.mapIndexed { idx, list ->
+            // Derive the displayed keeper from the same score/rejection policy
+            // as analysis. Never assume the first item is the keeper.
+            val bestTake = BestTakePolicy.selectBestTake(list)
             val sortedCluster = list.sortedWith(
-                compareByDescending<CuratedResult> { it.isBestTake }
+                compareByDescending<CuratedResult> { it.photo.id == bestTake?.photo?.id }
                     .thenByDescending { it.score }
             )
-            val bestTake = sortedCluster.first()
-            val reviewList = sortedCluster.drop(1)
+            val reviewList = sortedCluster.filter { it.photo.id != bestTake?.photo?.id }
             ClusterGroup(
                 id = idx + 1,
                 bestTake = bestTake,
@@ -103,7 +106,7 @@ fun TimelineClusterView(
 
 private data class ClusterGroup(
     val id: Int,
-    val bestTake: CuratedResult,
+    val bestTake: CuratedResult?,
     val reviewPhotos: List<CuratedResult>,
     val allClusterPhotos: List<CuratedResult>
 )
@@ -120,10 +123,12 @@ private fun ClusterGlassCard(
     onDeselectPhotos: (List<Long>) -> Unit,
     onPhotoClick: (CuratedResult) -> Unit
 ) {
-    // Strictly enforce !isBestTake and exclude bestTake ID to prevent skipping wrong items
+    // Reject selection is ID-based. If no image passes the keeper threshold,
+    // every image in this cluster is a reject; never preserve list[0] implicitly.
     val allRejects = remember(cluster) {
+        val bestTakeId = cluster.bestTake?.photo?.id
         cluster.allClusterPhotos
-            .filter { !it.isBestTake && it.photo.id != cluster.bestTake.photo.id }
+            .filter { it.photo.id != bestTakeId }
             .map { it.photo.id }
     }
     val allRejectsSelected = remember(selectedIds, allRejects) {
@@ -226,7 +231,7 @@ private fun PassportCollageContent(
     onPhotoSelectionToggle: (Long) -> Unit,
     onPhotoClick: (CuratedResult) -> Unit
 ) {
-    val allPhotos = listOf(clusterGroup.bestTake) + clusterGroup.reviewPhotos
+    val allPhotos = listOfNotNull(clusterGroup.bestTake) + clusterGroup.reviewPhotos
     val chunkedRows = remember(allPhotos) { allPhotos.chunked(3) }
 
     Column(
@@ -242,7 +247,7 @@ private fun PassportCollageContent(
                 rowPhotos.forEach { photoResult ->
                     ClusterPhotoItem(
                         result = photoResult,
-                        isBestTake = photoResult.isBestTake,
+                        isBestTake = photoResult.photo.id == clusterGroup.bestTake?.photo?.id,
                         isSelected = selectedIds.contains(photoResult.photo.id),
                         isSelectionMode = isSelectionMode,
                         modifier = Modifier
