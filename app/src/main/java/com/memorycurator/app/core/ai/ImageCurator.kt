@@ -65,7 +65,14 @@ data class SubjectAnalysis(
 
 data class ScoreBreakdown(val technicalScore: Float, val expressionScore: Float, val aestheticScore: Float, val symmetryScore: Float)
 
-data class TechnicalMetrics(val sharpness: Float, val exposureHealth: Float, val highlightClipped: Float, val shadowCrushed: Float)
+data class TechnicalMetrics(
+    val sharpness: Float,
+    val exposureHealth: Float,
+    val highlightClipped: Float,
+    val shadowCrushed: Float,
+    val isNightScene: Boolean = false,
+    val subjectLuminance: Float = 0.5f
+)
 
 data class CuratedResult(
     val photo: MediaPhoto,
@@ -157,6 +164,7 @@ class ImageCuratorImpl : ImageCurator {
         val visualEmbedding: FloatArray,
         val faceEmbeddings: List<FloatArray>,
         val backgroundSig: FloatArray, // Disentangled Scene Signature
+        val fullSig: FloatArray, // Full Image Palette Signature
         val isPortrait: Boolean
     )
 
@@ -210,7 +218,8 @@ class ImageCuratorImpl : ImageCurator {
                         val allLabels = (labels.map { it.text } + colorLabels).toSet()
 
                         // Feature Extraction
-                        val backgroundSig = computeBackgroundSignature(orientedBitmap, clampedBounds)
+                        val backgroundSig = computeImageSignature(orientedBitmap, clampedBounds, excludeSubject = true)
+                        val fullSig = computeImageSignature(orientedBitmap, clampedBounds, excludeSubject = false)
                         val visualEmb = if (isDeepAnalysis) embeddingEngine?.extractEmbedding(orientedBitmap) ?: FloatArray(0) else FloatArray(0)
                         val faceEmbs = if (isDeepAnalysis) mainFaces.map { 
                             val r = it.boundingBox
@@ -218,7 +227,7 @@ class ImageCuratorImpl : ImageCurator {
                             faceIdentityEngine?.extractFaceEmbedding(orientedBitmap, c) ?: FloatArray(0) 
                         } else emptyList()
 
-                        metadataCache[photo.id] = PhotoMetadata(allLabels, photo.dateTaken, visualEmb, faceEmbs, backgroundSig, mainFaces.isNotEmpty())
+                        metadataCache[photo.id] = PhotoMetadata(allLabels, photo.dateTaken, visualEmb, faceEmbs, backgroundSig, fullSig, mainFaces.isNotEmpty())
 
                         val aestheticResult = aestheticScorer.calculateAestheticScore(orientedBitmap, mainFaces, labels, clampedBounds, isDeepAnalysis, nimaEngine)
                         val eval = evaluateSubjectAwareQuality(mainFaces, tech, aestheticResult.overallScore, aestheticResult.isIntentionalClosedEyes)
@@ -260,15 +269,20 @@ class ImageCuratorImpl : ImageCurator {
             var curr = i; while (dsu[curr] != curr) { dsu[curr] = dsu[dsu[curr]]; curr = dsu[curr] }; return curr
         }
 
-        val window = if (isDeep) 15 else 5
         for (i in sorted.indices) {
             val m1 = cache[sorted[i].photo.id] ?: continue
-            for (j in i + 1 until min(i + window, sorted.size)) {
+            for (j in i + 1 until sorted.size) {
                 val m2 = cache[sorted[j].photo.id] ?: continue
                 val timeDiff = abs(m1.dateTaken - m2.dateTaken)
-                
+
+                /* FORMERLY: Temporal boundary truncation (10 minutes = 600_000ms).
+                 * Commented out per user requirement to cluster purely on visual & background similarity
+                 * across the session/day without time boundary cutoffs.
+                 * if (timeDiff > 600_000L) break
+                 */
+
                 // Clustering Rule: High Affinity groups them
-                if (calculateDisentangledAffinity(m1, m2, timeDiff, isDeep) >= 0.62f) {
+                if (calculateDisentangledAffinity(m1, m2, timeDiff, isDeep) >= 0.48f) {
                     val rI = find(i); val rJ = find(j)
                     if (rI != rJ) {
                         // Complete-link guard: weak similarity chains cannot merge dissimilar endpoints.
@@ -279,7 +293,7 @@ class ImageCuratorImpl : ImageCurator {
                                 val a = cache[sorted[li].photo.id]
                                 val b = cache[sorted[ri].photo.id]
                                 a != null && b != null &&
-                                    calculateDisentangledAffinity(a, b, abs(a.dateTaken - b.dateTaken), isDeep) >= 0.62f
+                                    calculateDisentangledAffinity(a, b, abs(a.dateTaken - b.dateTaken), isDeep) >= 0.48f
                             }
                         }
                         if (compatible) dsu[rI] = rJ
@@ -325,11 +339,18 @@ class ImageCuratorImpl : ImageCurator {
     }
 
     private fun calculateDisentangledAffinity(m1: PhotoMetadata, m2: PhotoMetadata, timeDiffMs: Long, isDeep: Boolean): Float {
-        val timeDiffSec = timeDiffMs / 1000f
-        if (timeDiffSec > 180f) return 0f // 3-minute hard boundary
-        
-        val tempWeight = exp(-timeDiffSec / 45f).toFloat()
+        val tempWeight = 1.0f
         val bgSim = calculateHistogramIntersection(m1.backgroundSig, m2.backgroundSig)
+        val fullSim = calculateHistogramIntersection(m1.fullSig, m2.fullSig)
+
+        // Label Jaccard similarity across semantic ML Kit scene labels
+        val semantic1 = m1.labels.filterTo(HashSet()) { !it.startsWith("COLOR_") }
+        val semantic2 = m2.labels.filterTo(HashSet()) { !it.startsWith("COLOR_") }
+        val intersection = (semantic1 intersect semantic2).size.toFloat()
+        val union = (semantic1 union semantic2).size.coerceAtLeast(1).toFloat()
+        val labelSim = if (union > 0f) intersection / union else 0f
+
+        val sceneSim = maxOf(bgSim, fullSim, (fullSim * 0.5f + labelSim * 0.5f))
 
         // Identity Signal
         var idSim = 0f
@@ -340,13 +361,13 @@ class ImageCuratorImpl : ImageCurator {
         }
 
         return when {
-            // Rule: Same place + same person = SAME CLUSTER (regardless of pose)
-            m1.isPortrait && m2.isPortrait && idSim > 0.78f && bgSim > 0.72f -> 0.85f * tempWeight
+            // Rule: Same place + same person = SAME CLUSTER
+            m1.isPortrait && m2.isPortrait && idSim > 0.78f && sceneSim > 0.45f -> 0.85f * tempWeight
             // Rule: Same person + different place = NEW MOMENT
-            m1.isPortrait && m2.isPortrait && idSim > 0.82f && bgSim < 0.45f -> 0.15f
+            m1.isPortrait && m2.isPortrait && idSim > 0.82f && sceneSim < 0.30f -> 0.15f
             else -> {
-                val visSim = if (isDeep && m1.visualEmbedding.isNotEmpty()) calculateCosineSimilarity(m1.visualEmbedding, m2.visualEmbedding) else bgSim
-                ((visSim * 0.7f) + (bgSim * 0.3f)) * tempWeight
+                val visSim = if (isDeep && m1.visualEmbedding.isNotEmpty()) calculateCosineSimilarity(m1.visualEmbedding, m2.visualEmbedding) else sceneSim
+                ((visSim * 0.7f) + (sceneSim * 0.3f)) * tempWeight
             }
         }
     }
@@ -380,22 +401,24 @@ class ImageCuratorImpl : ImageCurator {
             exprScore = total / faces.size
         }
 
-        val score = ((exprScore * 0.4f) + (techScore * 0.2f) + (aesthetic * 0.4f)).coerceIn(0f, 1f)
+        // Night / Astrophotography subject quality boost for sharp, well-defined night subjects
+        val nightBoost = if (tech.isNightScene && tech.subjectLuminance >= 0.12f && tech.sharpness >= 0.35f) 0.18f else 0f
+        val score = (((exprScore * 0.4f) + (techScore * 0.2f) + (aesthetic * 0.4f)) + nightBoost).coerceIn(0f, 1f)
         val reason = when {
             faces.isNotEmpty() && eyesClosed.toFloat() / faces.size >= 0.5f && !intentionalClosedEyes -> RejectionReason.EYES_CLOSED
             exprScore < 0.4f -> RejectionReason.BAD_EXPRESSION
-            tech.exposureHealth < 0.3f -> RejectionReason.POOR_LIGHTING
+            tech.exposureHealth < 0.3f && !(tech.isNightScene && tech.subjectLuminance >= 0.12f) -> RejectionReason.POOR_LIGHTING
             else -> RejectionReason.NONE
         }
         return AnalysisEvaluation(score, reason, ScoreBreakdown(techScore, exprScore, aesthetic, 0.5f))
     }
 
-    private fun computeBackgroundSignature(bitmap: Bitmap, subjectBounds: Rect?): FloatArray {
+    private fun computeImageSignature(bitmap: Bitmap, subjectBounds: Rect?, excludeSubject: Boolean): FloatArray {
         val hsvHist = FloatArray(32); val w = bitmap.width; val h = bitmap.height; val skip = 10
         val hsv = FloatArray(3)
         var count = 0
         for (y in 0 until h step skip) for (x in 0 until w step skip) {
-            if (subjectBounds != null && subjectBounds.contains(x, y)) continue
+            if (excludeSubject && subjectBounds != null && subjectBounds.contains(x, y)) continue
             val p = bitmap.getPixel(x, y); Color.colorToHSV(p, hsv)
             hsvHist[(hsv[0]/360f*15).toInt().coerceIn(0,15)]++
             hsvHist[16+(hsv[1]*7).toInt().coerceIn(0,7)]++
@@ -410,9 +433,19 @@ class ImageCuratorImpl : ImageCurator {
         val w = bitmap.width
         val h = bitmap.height
         val exposureStep = sqrt((w.toDouble() * h / 1000.0)).toInt().coerceAtLeast(1)
-        var clipped = 0
-        var crushed = 0
-        var exposureSamples = 0
+
+        val rawBounds = subject.bounds ?: Rect((w * 0.25f).toInt(), (h * 0.25f).toInt(), (w * 0.75f).toInt(), (h * 0.75f).toInt())
+        val clampedBounds = Rect(max(0, rawBounds.left), max(0, rawBounds.top), min(w, rawBounds.right), min(h, rawBounds.bottom))
+
+        var subjectSamples = 0
+        var bgSamples = 0
+        var subjectLumSum = 0.0
+        var subjectCrushed = 0
+        var subjectClipped = 0
+        var bgCrushed = 0
+        var totalClipped = 0
+        var totalCrushed = 0
+        var totalSamples = 0
 
         for (y in 0 until h step exposureStep) {
             for (x in 0 until w step exposureStep) {
@@ -420,22 +453,45 @@ class ImageCuratorImpl : ImageCurator {
                 val r = (p shr 16) and 0xFF
                 val g = (p shr 8) and 0xFF
                 val b = p and 0xFF
-                if (r > 250 && g > 250 && b > 250) clipped++
-                if (r < 6 && g < 6 && b < 6) crushed++
-                exposureSamples++
+                val lum = (0.299f * r + 0.587f * g + 0.114f * b) / 255.0f
+
+                val isInsideSubject = clampedBounds.contains(x, y)
+                if (isInsideSubject) {
+                    subjectSamples++
+                    subjectLumSum += lum
+                    if (lum < 0.025f) subjectCrushed++
+                    if (lum > 0.980f) subjectClipped++
+                } else {
+                    bgSamples++
+                    if (lum < 0.025f) bgCrushed++
+                }
+                if (lum < 0.025f) totalCrushed++
+                if (lum > 0.980f) totalClipped++
+                totalSamples++
             }
         }
 
-        val exp = if (exposureSamples > 0) {
-            (1.0f - (clipped.toFloat() / exposureSamples * 2f +
-                crushed.toFloat() / exposureSamples * 1.2f)).coerceIn(0f, 1f)
-        } else 0.5f
+        val avgSubjectLum = if (subjectSamples > 0) (subjectLumSum / subjectSamples).toFloat() else 0.5f
+        val bgCrushedRatio = if (bgSamples > 0) bgCrushed.toFloat() / bgSamples else 0f
+        val subjectCrushedRatio = if (subjectSamples > 0) subjectCrushed.toFloat() / subjectSamples else 0f
+        val subjectClippedRatio = if (subjectSamples > 0) subjectClipped.toFloat() / subjectSamples else 0f
 
-        val bounds = subject.bounds ?: Rect(0, 0, w, h)
-        val left = max(1, bounds.left)
-        val top = max(1, bounds.top)
-        val right = min(w - 1, bounds.right)
-        val bottom = min(h - 1, bounds.bottom)
+        // Intentional Night/Astrophotography Scene Detection
+        val isNightScene = bgCrushedRatio > 0.45f && (avgSubjectLum >= 0.15f || subjectClippedRatio < 0.15f)
+
+        val exposureHealth = if (isNightScene) {
+            // Night/Astro scene: dark background is intentional; score based on subject region health
+            (1.0f - (subjectCrushedRatio * 1.2f + subjectClippedRatio * 1.5f)).coerceIn(0.35f, 1.0f)
+        } else {
+            val totalCrushedRatio = if (totalSamples > 0) totalCrushed.toFloat() / totalSamples else 0f
+            val totalClippedRatio = if (totalSamples > 0) totalClipped.toFloat() / totalSamples else 0f
+            (1.0f - (totalCrushedRatio * 1.2f + totalClippedRatio * 2.0f)).coerceIn(0f, 1f)
+        }
+
+        val left = max(1, clampedBounds.left)
+        val top = max(1, clampedBounds.top)
+        val right = min(w - 1, clampedBounds.right)
+        val bottom = min(h - 1, clampedBounds.bottom)
         val sharpnessStep = max(4, sqrt((w.toDouble() * h / 30000.0)).toInt())
         var lapVar = 0.0
         var samples = 0
@@ -456,9 +512,10 @@ class ImageCuratorImpl : ImageCurator {
         }
 
         val sharpness = if (samples > 0) ((lapVar / samples) * 1000.0).toFloat().coerceIn(0f, 1f) else 0.5f
-        val highlightRatio = if (exposureSamples > 0) clipped.toFloat() / exposureSamples else 0f
-        val shadowRatio = if (exposureSamples > 0) crushed.toFloat() / exposureSamples else 0f
-        return TechnicalMetrics(sharpness, exp, highlightRatio, shadowRatio)
+        val highlightRatio = if (totalSamples > 0) totalClipped.toFloat() / totalSamples else 0f
+        val shadowRatio = if (totalSamples > 0) totalCrushed.toFloat() / totalSamples else 0f
+
+        return TechnicalMetrics(sharpness, exposureHealth, highlightRatio, shadowRatio, isNightScene, avgSubjectLum)
     }
 
     private fun loadOrientedBitmap(context: Context, uri: Uri, maxW: Int, maxH: Int): Bitmap {
