@@ -1,5 +1,4 @@
 import SwiftUI
-import FootageiOS
 
 @main
 struct FootageApp: App {
