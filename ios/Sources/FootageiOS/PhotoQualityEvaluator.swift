@@ -27,6 +27,7 @@ public final class PhotoQualityEvaluator {
     }
 
     public func evaluate(_ image: CGImage, deepAnalysis: Bool) throws -> PhotoQualityAssessment {
+        let image = try resized(image, maxWidth: 1920, maxHeight: 1080)
         let facesRequest = VNDetectFaceRectanglesRequest()
         let labelsRequest = VNClassifyImageRequest()
         try VNImageRequestHandler(cgImage: image).perform([facesRequest, labelsRequest])
@@ -195,9 +196,9 @@ public final class PhotoQualityEvaluator {
         var saturations: [Double] = []
         var luminances: [Double] = []
         for pixel in samples500 {
-            let hsv = hsv(pixel)
-            saturations.append(hsv.s)
-            luminances.append(luminance(pixel))
+            let hsvValue = hsv(pixel, pixels)
+            saturations.append(hsvValue.s)
+            luminances.append(luminance(pixel, pixels))
         }
         let averageSaturation = saturations.isEmpty ? 0.5 : saturations.reduce(0, +) / Double(saturations.count)
         let saturationSpread = (saturations.max() ?? 0) - (saturations.min() ?? 0)
@@ -214,7 +215,7 @@ public final class PhotoQualityEvaluator {
         let stdDev = sqrt(max(0, variance))
         let contrast = min(1, max(0, (maxLum - minLum))) * 0.5 + min(1, max(0.3, stdDev / 0.25)) * 0.5
 
-        let samples1000 = sampledPixels(pixels, width: w, height: h, maxSamples: 1000).map(luminance)
+        let samples1000 = sampledPixels(pixels, width: w, height: h, maxSamples: 1000).map { luminance($0, pixels) }
         let avgBrightness = samples1000.isEmpty ? 0.5 : samples1000.reduce(0, +) / Double(samples1000.count)
         let highlightRatio = Double(samples1000.filter { $0 > 0.98 }.count) / Double(max(1, samples1000.count))
         let shadowRatio = Double(samples1000.filter { $0 < 0.02 }.count) / Double(max(1, samples1000.count))
@@ -274,14 +275,6 @@ public final class PhotoQualityEvaluator {
         return (0.299 * Double(pixels[i]) + 0.587 * Double(pixels[i + 1]) + 0.114 * Double(pixels[i + 2])) / 255
     }
 
-    private func luminance(_ pixelOffset: Int) -> Double { 0 }
-
-    private func hsv(_ offset: Int) -> (h: Double, s: Double, v: Double) { (0, 0, 0) }
-
-    private func luminance(_ offset: Int, pixels: [UInt8]) -> Double { 0 }
-
-    private func hsv(_ pixels: [UInt8], offset: Int) -> (h: Double, s: Double, v: Double) { (0, 0, 0) }
-
     private func hsv(_ rgb: (Double, Double, Double)) -> (h: Double, s: Double, v: Double) {
         let (r, g, b) = rgb
         let maximum = max(r, max(g, b))
@@ -306,6 +299,24 @@ public final class PhotoQualityEvaluator {
 
     private func luminance(_ offset: Int, _ pixels: [UInt8]) -> Double {
         (0.299 * Double(pixels[offset]) + 0.587 * Double(pixels[offset + 1]) + 0.114 * Double(pixels[offset + 2])) / 255
+    }
+
+    private func resized(_ image: CGImage, maxWidth: Int, maxHeight: Int) throws -> CGImage {
+        let scale = min(1, min(Double(maxWidth) / Double(image.width), Double(maxHeight) / Double(image.height)))
+        let width = max(1, Int((Double(image.width) * scale).rounded()))
+        let height = max(1, Int((Double(image.height) * scale).rounded()))
+        guard let context = CGContext(
+            data: nil, width: width, height: height, bitsPerComponent: 8,
+            bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue
+        ), let output = {
+            context.interpolationQuality = .high
+            context.translateBy(x: 0, y: CGFloat(height))
+            context.scaleBy(x: 1, y: -1)
+            context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+            return context.makeImage()
+        }() else { throw PhotoFeatureExtractionError.imageResizingFailed }
+        return output
     }
 
     private func raster(_ image: CGImage) throws -> [UInt8] {
