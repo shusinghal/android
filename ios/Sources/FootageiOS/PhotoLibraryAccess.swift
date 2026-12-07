@@ -81,6 +81,7 @@ public final class PhotoLibraryAccess: ObservableObject {
 
     public func fetchAssets(in collection: PHAssetCollection) -> [PHAsset] {
         let options = PHFetchOptions()
+        options.predicate = NSPredicate(format: "mediaType == %d", PHAssetMediaType.image.rawValue)
         options.sortDescriptors = [NSSortDescriptor(key: "creationDate", ascending: false)]
         let result = PHAsset.fetchAssets(in: collection, options: options)
         var fetched: [PHAsset] = []
