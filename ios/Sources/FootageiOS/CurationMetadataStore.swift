@@ -44,7 +44,7 @@ public actor CurationMetadataStore {
     public func save(_ result: CurationResult) throws {
         let bestTakeIDs = Set(result.keepers.map(\.id))
         let timestamp = Date()
-        var records: [String: StoredCurationMetadata] = [:]
+        var records = try load()
         for cluster in result.clusters {
             for photo in cluster.photos {
                 records[photo.id] = StoredCurationMetadata(
