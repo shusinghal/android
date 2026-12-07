@@ -110,7 +110,7 @@ Release blockers: data loss, incorrect Best Take selection, duplicate/missing as
 5. Map groups geotagged photos into coordinate buckets.
 6. Photos without location metadata do not appear as map markers.
 7. Tapping a map marker opens the corresponding photo group.
-8. No network geocoding or GPS upload occurs.
+8. No app backend receives photo GPS metadata; verify MapKit network activity is limited to map tiles for the visible region.
 9. Deep analysis preference persists after app restart.
 10. Group-level Best Takes from a day, album, or map bucket analyzes only that group's photos.
 
@@ -158,9 +158,9 @@ Run on the smallest supported iPhone, standard iPhone, Plus/Max-size iPhone, com
 10. Measure p50/p95 processing time and peak memory on oldest supported and current devices.
 
 ## L. Privacy and security
-1. No photo bytes, thumbnails, embeddings, GPS coordinates, or metadata leave the device.
+1. No photo bytes, thumbnails, embeddings, or original GPS metadata are sent to an app backend; MapKit may request map tiles for the visible map region.
 2. No analytics or crash payload includes photo content or local identifiers.
-3. No unnecessary network request is made during analysis.
+3. No network request is made by the photo-analysis pipeline; MapKit tile requests occur only when the Maps tab is displayed.
 4. App logs do not contain filenames, location metadata, or asset identifiers.
 5. Review-state storage is scoped to the app and handles corruption.
 6. App privacy disclosures match actual SDK/network behavior.
