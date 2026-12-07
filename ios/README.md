@@ -39,7 +39,7 @@ swift test --package-path ios
 - Map groups are created from rounded GPS coordinates on-device. Reverse geocoding/place names and map search are not implemented.
 - Video workflows, EXIF score writing, and the full onboarding experience are not yet ported.
 - TFLite inference currently uses the LiteRT Swift interpreter product on CPU. Deep analysis is gated to devices with at least 8 GB physical RAM, at least 1.5 GB currently available to the app, and no serious/critical thermal pressure. Browsing remains available below this threshold. The 8 GB threshold is a conservative initial release gate and must be validated with Instruments on physical devices before widening support.
-- Photo favorites are updated through PhotoKit. Curation scores, cluster IDs, and descriptions remain app-owned metadata; iOS does not rewrite the original photo's EXIF block.
+- Photo favorites are updated through PhotoKit. Scores, rejection reasons, cluster IDs, Best Take flags, and analysis timestamps are persisted in app-owned JSON under Application Support; original photo files and EXIF blocks are not modified.
 - Model tensor dimensions and preprocessing are checked at initialization, but model parity and score correlation still require a labeled Android/iPhone comparison set.
 - iOS cannot physically validate a foldable iPhone because Apple has not released one. Layouts use adaptive SwiftUI grids, Dynamic Type, and available width rather than device-model assumptions; future foldable-style narrow and wide windows are included in the test plan.
 
