@@ -4,7 +4,7 @@ import SwiftUI
 struct FootageApp: App {
     var body: some Scene {
         WindowGroup {
-            AdaptiveGalleryView()
+            FootageRootView()
         }
     }
 }
