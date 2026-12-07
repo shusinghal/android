@@ -28,7 +28,6 @@ targets:
         PRODUCT_NAME: Footage
         SWIFT_VERSION: "5.0"
         TARGETED_DEVICE_FAMILY: "1,2"
-        GENERATE_INFOPLIST_FILE: YES
-        INFOPLIST_KEY_NSPhotoLibraryUsageDescription: "Footage needs access to selected photos so you can review and organize them on this device."
-        INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription: "Footage only adds photos when you explicitly request an export."
+        INFOPLIST_FILE: Info.plist
+        GENERATE_INFOPLIST_FILE: NO
         SUPPORTS_MACCATALYST: NO
