@@ -23,7 +23,7 @@ cd ios
 xcodegen generate
 open Footage.xcodeproj
 ```
-Xcode resolves the local Footage Swift package and LiteRT-Swift dependency. The app target bundles the existing Android model files directly from `app/src/main/assets/models`; the model binaries are not duplicated.
+XcodeGen creates the app target from `App/`, `Sources/FootageCore/`, and `Sources/FootageiOS/`, and links LiteRT-Swift for TFLite inference. The separate Swift package manifest is used for platform-independent core tests. The app target bundles the existing Android model files directly from `app/src/main/assets/models`; the model binaries are not duplicated.
 
 Run the platform-independent tests:
 ```sh
