@@ -15,6 +15,7 @@ public enum PhotoAccessLevel: Sendable {
 public final class PhotoLibraryAccess: ObservableObject {
     @Published public private(set) var accessLevel: PhotoAccessLevel = .notDetermined
     @Published public private(set) var assets: [PHAsset] = []
+    @Published public private(set) var albums: [PHAssetCollection] = []
 
     public init() {
         refreshAuthorization()
@@ -34,6 +35,7 @@ public final class PhotoLibraryAccess: ObservableObject {
             fetchAssets()
         } else {
             assets = []
+            albums = []
         }
     }
 
@@ -53,6 +55,37 @@ public final class PhotoLibraryAccess: ObservableObject {
         var fetched: [PHAsset] = []
         result.enumerateObjects { asset, _, _ in fetched.append(asset) }
         assets = fetched
+        fetchAlbums()
+    }
+
+    public func fetchAlbums() {
+        guard accessLevel == .full || accessLevel == .limited else {
+            albums = []
+            return
+        }
+        let userAlbums = PHAssetCollection.fetchAssetCollections(with: .album, subtype: .any, options: nil)
+        let smartAlbums = PHAssetCollection.fetchAssetCollections(with: .smartAlbum, subtype: .any, options: nil)
+        var collections: [PHAssetCollection] = []
+        var seen = Set<String>()
+        for result in [userAlbums, smartAlbums] {
+            result.enumerateObjects { collection, _, _ in
+                if seen.insert(collection.localIdentifier).inserted {
+                    collections.append(collection)
+                }
+            }
+        }
+        albums = collections.sorted {
+            ($0.localizedTitle ?? "").localizedCaseInsensitiveCompare($1.localizedTitle ?? "") == .orderedAscending
+        }
+    }
+
+    public func fetchAssets(in collection: PHAssetCollection) -> [PHAsset] {
+        let options = PHFetchOptions()
+        options.sortDescriptors = [NSSortDescriptor(key: "creationDate", ascending: false)]
+        let result = PHAsset.fetchAssets(in: collection, options: options)
+        var fetched: [PHAsset] = []
+        result.enumerateObjects { asset, _, _ in fetched.append(asset) }
+        return fetched
     }
 
     public func requestThumbnail(for asset: PHAsset, targetSize: CGSize) async -> UIImage? {
