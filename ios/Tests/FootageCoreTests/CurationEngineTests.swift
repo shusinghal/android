@@ -53,7 +53,7 @@ final class CurationEngineTests: XCTestCase {
     }
 
     func testCompleteLinkRejectsWeakSimilarityChainsIndependentOfInputOrdering() async throws {
-        func sim(_ a: String, _ b: String) -> Double {
+        let sim: @Sendable (String, String) -> Double = { a, b in
             Set([a, b]) == Set(["a", "b"]) || Set([a, b]) == Set(["b", "c"]) ? 0.95 : 0.1
         }
         let engine = CurationEngine()
@@ -131,11 +131,11 @@ final class CurationEngineTests: XCTestCase {
     func testLargeInputProducesEveryPhotoExactlyOnce() async throws {
         let input = (0..<120).map { photo("p\($0)", Double($0 % 101)) }
         let result = try await CurationEngine().curate(input) { a, b in
-            let ai = Int(a.dropFirst())
-            let bi = Int(b.dropFirst())
+            let ai = Int(a.dropFirst()) ?? 0
+            let bi = Int(b.dropFirst()) ?? 0
             return ai / 10 == bi / 10 ? 0.95 : 0.1
         }
-        let ids = result.clusters.flatMap { $0.photos.map(\.id) }
+        let ids = result.clusters.flatMap { cluster in cluster.photos.map { $0.id } }
         XCTAssertEqual(ids.count, input.count)
         XCTAssertEqual(Set(ids).count, input.count)
         XCTAssertEqual(result.clusters.count, 12)
