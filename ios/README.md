@@ -37,7 +37,7 @@ swift test --package-path ios
 - Vision does not expose ML Kit's eye-open and smile probabilities. The current scorer uses the Android missing-probability fallback for detected faces (0.7) and does not invent eye-closed or expression detections.
 - Generic Android ML Kit object detection is replaced by Vision's on-device objectness saliency regions; this is not label-equivalent to ML Kit object detection. Generated Gemini Nano descriptions are not ported; Vision labels remain the native, on-device fallback.
 - Map groups are created from rounded GPS coordinates on-device. Reverse geocoding/place names and map search are not implemented.
-- Video workflows, favorites, EXIF score writing, and the full onboarding experience are not yet ported.
+- Video workflows, EXIF score writing, and the full onboarding experience are not yet ported.
 - TFLite inference currently uses the LiteRT Swift interpreter product on CPU. Deep analysis is gated to devices with at least 8 GB physical RAM, at least 1.5 GB currently available to the app, and no serious/critical thermal pressure. Browsing remains available below this threshold. The 8 GB threshold is a conservative initial release gate and must be validated with Instruments on physical devices before widening support.
 - Photo favorites are updated through PhotoKit. Curation scores, cluster IDs, and descriptions remain app-owned metadata; iOS does not rewrite the original photo's EXIF block.
 - Model tensor dimensions and preprocessing are checked at initialization, but model parity and score correlation still require a labeled Android/iPhone comparison set.
