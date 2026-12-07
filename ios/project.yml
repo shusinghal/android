@@ -1,0 +1,27 @@
+name: Footage
+options:
+  deploymentTarget:
+    iOS: "17.0"
+  createIntermediateGroups: true
+packages:
+  FootagePackage:
+    path: .
+targets:
+  Footage:
+    type: application
+    platform: iOS
+    sources:
+      - path: App
+    dependencies:
+      - package: FootagePackage
+        product: FootageiOS
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.footage.app
+        PRODUCT_NAME: Footage
+        SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_NSPhotoLibraryUsageDescription: "Footage needs access to selected photos so you can review and organize them on this device."
+        INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription: "Footage only adds photos when you explicitly request an export."
+        SUPPORTS_MACCATALYST: NO

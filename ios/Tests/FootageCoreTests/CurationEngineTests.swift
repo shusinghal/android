@@ -1,0 +1,122 @@
+import XCTest
+@testable import FootageCore
+
+final class CurationEngineTests: XCTestCase {
+    private func photo(_ id: String, _ score: Double) -> PhotoCandidate {
+        PhotoCandidate(id: id, qualityScore: score)
+    }
+
+    func testEmptyInputReturnsEmptyResult() async throws {
+        let result = try await CurationEngine().curate([]) { _, _ in 0 }
+        XCTAssertTrue(result.clusters.isEmpty)
+        XCTAssertTrue(result.keepers.isEmpty)
+        XCTAssertTrue(result.review.isEmpty)
+    }
+
+    func testSinglePhotoAboveThresholdIsKeeper() async throws {
+        let result = try await CurationEngine().curate([photo("a", 71)]) { _, _ in 0 }
+        XCTAssertEqual(result.keepers.map(\.id), ["a"])
+        XCTAssertTrue(result.review.isEmpty)
+    }
+
+    func testScoreExactly70DoesNotPassExclusiveThreshold() async throws {
+        let result = try await CurationEngine().curate([photo("a", 70)]) { _, _ in 0 }
+        XCTAssertTrue(result.keepers.isEmpty)
+        XCTAssertEqual(result.review.count, 1)
+    }
+
+    func testBelowThresholdIsReview() async throws {
+        let result = try await CurationEngine().curate([photo("a", 0)]) { _, _ in 0 }
+        XCTAssertTrue(result.keepers.isEmpty)
+        XCTAssertEqual(result.review.first?.bestTake?.id, "a")
+    }
+
+    func testSimilarPhotosProduceOneBestTakeSortedByScore() async throws {
+        let input = [photo("low", 73), photo("high", 96), photo("mid", 81)]
+        let result = try await CurationEngine().curate(input) { _, _ in 0.95 }
+        XCTAssertEqual(result.clusters.count, 1)
+        XCTAssertEqual(result.clusters[0].photos.map(\.id), ["high", "mid", "low"])
+        XCTAssertEqual(result.keepers.map(\.id), ["high"])
+    }
+
+    func testDifferentPhotosRemainSeparateClusters() async throws {
+        let result = try await CurationEngine().curate([photo("a", 90), photo("b", 80)]) { _, _ in 0.2 }
+        XCTAssertEqual(result.clusters.count, 2)
+        XCTAssertEqual(Set(result.keepers.map(\.id)), ["a", "b"])
+    }
+
+    func testSimilarityThresholdIsInclusive() async throws {
+        let result = try await CurationEngine(configuration: .init(similarityThreshold: 0.88))
+            .curate([photo("a", 90), photo("b", 95)]) { _, _ in 0.88 }
+        XCTAssertEqual(result.clusters.count, 1)
+        XCTAssertEqual(result.keepers.map(\.id), ["b"])
+    }
+
+    func testConnectedComponentsAreIndependentOfInputOrdering() async throws {
+        func sim(_ a: String, _ b: String) -> Double {
+            Set([a, b]) == Set(["a", "b"]) || Set([a, b]) == Set(["b", "c"]) ? 0.95 : 0.1
+        }
+        let engine = CurationEngine()
+        let first = try await engine.curate([photo("a", 80), photo("b", 90), photo("c", 85)]) { sim($0, $1) }
+        let second = try await engine.curate([photo("c", 85), photo("a", 80), photo("b", 90)]) { sim($0, $1) }
+        XCTAssertEqual(first.clusters.map { Set($0.photos.map(\.id)) }, second.clusters.map { Set($0.photos.map(\.id)) })
+        XCTAssertEqual(first.keepers.map(\.id), ["b"])
+    }
+
+    func testDuplicateIdentifiersFailFast() async {
+        do {
+            _ = try await CurationEngine().curate([photo("x", 80), photo("x", 90)]) { _, _ in 1 }
+            XCTFail("Expected duplicate identifier error")
+        } catch {
+            XCTAssertEqual(error as? CurationError, .duplicatePhotoIdentifier("x"))
+        }
+    }
+
+    func testInvalidSimilarityFailsInsteadOfSilentlySeparating() async {
+        do {
+            _ = try await CurationEngine().curate([photo("a", 80), photo("b", 90)]) { _, _ in .nan }
+            XCTFail("Expected invalid similarity error")
+        } catch {
+            guard let curationError = error as? CurationError,
+                  case .invalidSimilarity = curationError else {
+                return XCTFail("Unexpected error: \(error)")
+            }
+        }
+    }
+
+    func testNonFiniteQualityIsClampedToZero() {
+        XCTAssertEqual(PhotoCandidate(id: "nan", qualityScore: .nan).qualityScore, 0)
+        XCTAssertEqual(PhotoCandidate(id: "inf", qualityScore: .infinity).qualityScore, 0)
+    }
+
+    func testQualityScoresAreClampedToRange() {
+        XCTAssertEqual(photo("low", -10).qualityScore, 0)
+        XCTAssertEqual(photo("high", 150).qualityScore, 100)
+    }
+
+    func testClusterWithNoPassingPhotoHasNoKeeper() async throws {
+        let result = try await CurationEngine().curate([photo("a", 60), photo("b", 69)]) { _, _ in 0.9 }
+        XCTAssertTrue(result.keepers.isEmpty)
+        XCTAssertEqual(result.review.first?.photos.map(\.id), ["b", "a"])
+    }
+
+    func testReviewContainsClusterAlternativesEvenWhenBestTakePasses() async throws {
+        let result = try await CurationEngine().curate([photo("a", 95), photo("b", 82)]) { _, _ in 0.99 }
+        XCTAssertEqual(result.keepers.map(\.id), ["a"])
+        XCTAssertEqual(result.review.count, 1)
+        XCTAssertEqual(result.review[0].photos.map(\.id), ["a", "b"])
+    }
+
+    func testLargeInputProducesEveryPhotoExactlyOnce() async throws {
+        let input = (0..<120).map { photo("p\($0)", Double($0 % 101)) }
+        let result = try await CurationEngine().curate(input) { a, b in
+            let ai = Int(a.dropFirst())
+            let bi = Int(b.dropFirst())
+            return ai / 10 == bi / 10 ? 0.95 : 0.1
+        }
+        let ids = result.clusters.flatMap { $0.photos.map(\.id) }
+        XCTAssertEqual(ids.count, input.count)
+        XCTAssertEqual(Set(ids).count, input.count)
+        XCTAssertEqual(result.clusters.count, 12)
+    }
+}
