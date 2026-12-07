@@ -12,8 +12,8 @@ public struct CurationEngine: Sendable {
         self.configuration = configuration
     }
 
-    /// Similarity is evaluated before quality ranking. Connected components prevent
-    /// input-order-dependent grouping when A≈B and B≈C, even if A is not directly ≈C.
+    /// Mirrors Android's complete-link guard: a cluster merge is accepted only
+    /// when every cross-cluster photo pair meets the affinity threshold.
     public func curate(
         _ photos: [PhotoCandidate],
         similarity: @Sendable (_ firstID: String, _ secondID: String) async throws -> Double
@@ -24,28 +24,49 @@ public struct CurationEngine: Sendable {
         }
         guard !photos.isEmpty else { return CurationResult(clusters: [], keeperThreshold: configuration.keeperThreshold) }
 
-        var parent = Array(photos.indices)
-        func root(_ index: Int, _ parent: inout [Int]) -> Int {
+        let count = photos.count
+        var affinity = Array(repeating: Array(repeating: 0.0, count: count), count: count)
+        if count > 1 {
+            for i in 0..<(count - 1) {
+                for j in (i + 1)..<count {
+                    let value = try await similarity(photos[i].id, photos[j].id)
+                    guard value.isFinite, (0...1).contains(value) else {
+                        throw CurationError.invalidSimilarity(photos[i].id, photos[j].id)
+                    }
+                    affinity[i][j] = value
+                    affinity[j][i] = value
+                }
+            }
+        }
+
+        var parent = Array(0..<count)
+        var members = Dictionary(uniqueKeysWithValues: (0..<count).map { ($0, Set([$0])) })
+
+        func root(_ index: Int, _ parents: inout [Int]) -> Int {
             var current = index
-            while parent[current] != current {
-                parent[current] = parent[parent[current]]
-                current = parent[current]
+            while parents[current] != current {
+                parents[current] = parents[parents[current]]
+                current = parents[current]
             }
             return current
         }
 
-        if photos.count > 1 {
-            for i in 0..<(photos.count - 1) {
-                for j in (i + 1)..<photos.count {
-                    let score = try await similarity(photos[i].id, photos[j].id)
-                    guard score.isFinite, (-1...1).contains(score) else {
-                        throw CurationError.invalidSimilarity(photos[i].id, photos[j].id)
+        if count > 1 {
+            for i in 0..<(count - 1) {
+                for j in (i + 1)..<count {
+                    guard affinity[i][j] >= configuration.similarityThreshold else { continue }
+                    let leftRoot = root(i, &parent)
+                    let rightRoot = root(j, &parent)
+                    if leftRoot == rightRoot { continue }
+                    let left = members[leftRoot] ?? []
+                    let right = members[rightRoot] ?? []
+                    let compatible = left.allSatisfy { a in
+                        right.allSatisfy { b in affinity[a][b] >= configuration.similarityThreshold }
                     }
-                    if score >= configuration.similarityThreshold {
-                        let a = root(i, &parent)
-                        let b = root(j, &parent)
-                        if a != b { parent[b] = a }
-                    }
+                    guard compatible else { continue }
+                    parent[rightRoot] = leftRoot
+                    members[leftRoot] = left.union(right)
+                    members.removeValue(forKey: rightRoot)
                 }
             }
         }
@@ -55,10 +76,10 @@ public struct CurationEngine: Sendable {
             groups[root(index, &parent), default: []].append(photos[index])
         }
         let clusters = groups.values.map(PhotoCluster.init(photos:)).sorted {
-            let a = $0.bestTake?.creationDate ?? .distantPast
-            let b = $1.bestTake?.creationDate ?? .distantPast
+            let a = $0.photos.first?.creationDate ?? .distantPast
+            let b = $1.photos.first?.creationDate ?? .distantPast
             if a != b { return a > b }
-            return ($0.bestTake?.id ?? "") < ($1.bestTake?.id ?? "")
+            return ($0.photos.first?.id ?? "") < ($1.photos.first?.id ?? "")
         }
         return CurationResult(clusters: clusters, keeperThreshold: configuration.keeperThreshold)
     }
