@@ -58,7 +58,7 @@ public final class PhotoLibraryAccess: ObservableObject {
     public func requestThumbnail(for asset: PHAsset, targetSize: CGSize) async -> UIImage? {
         await withCheckedContinuation { continuation in
             let options = PHImageRequestOptions()
-            options.deliveryMode = .opportunistic
+            options.deliveryMode = .highQualityFormat
             options.resizeMode = .fast
             options.isNetworkAccessAllowed = false
             PHImageManager.default().requestImage(
@@ -67,7 +67,28 @@ public final class PhotoLibraryAccess: ObservableObject {
                 contentMode: .aspectFill,
                 options: options
             ) { image, info in
-                if (info?[PHImageResultIsDegradedKey] as? Bool) == true { return }
+                continuation.resume(returning: image)
+            }
+        }
+    }
+
+    public func requestAnalysisImage(for asset: PHAsset) async -> UIImage? {
+        let scale = min(1, min(1920.0 / Double(max(1, asset.pixelWidth)), 1080.0 / Double(max(1, asset.pixelHeight))))
+        let targetSize = CGSize(
+            width: max(1, Int(Double(asset.pixelWidth) * scale)),
+            height: max(1, Int(Double(asset.pixelHeight) * scale))
+        )
+        return await withCheckedContinuation { continuation in
+            let options = PHImageRequestOptions()
+            options.deliveryMode = .highQualityFormat
+            options.resizeMode = .exact
+            options.isNetworkAccessAllowed = false
+            PHImageManager.default().requestImage(
+                for: asset,
+                targetSize: targetSize,
+                contentMode: .aspectFit,
+                options: options
+            ) { image, _ in
                 continuation.resume(returning: image)
             }
         }
