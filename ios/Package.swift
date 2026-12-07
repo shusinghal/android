@@ -17,7 +17,7 @@ let package = Package(
             name: "FootageiOS",
             dependencies: [
                 "FootageCore",
-                .product(name: "TensorFlowLite", package: "LiteRT-Swift")
+                .product(name: "TensorFlowLite", package: "litert-swift", condition: .when(platforms: [.iOS]))
             ]
         ),
         .testTarget(name: "FootageCoreTests", dependencies: ["FootageCore"])
