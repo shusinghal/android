@@ -40,15 +40,21 @@ public struct CurationEngine: Sendable {
             throw CurationError.duplicatePhotoIdentifier(photo.id)
         }
         guard !photos.isEmpty else { return CurationResult(clusters: [], keeperThreshold: configuration.keeperThreshold) }
+        let orderedPhotos = photos.sorted {
+            let firstDate = $0.creationDate ?? .distantPast
+            let secondDate = $1.creationDate ?? .distantPast
+            if firstDate != secondDate { return firstDate < secondDate }
+            return $0.id < $1.id
+        }
 
-        let count = photos.count
+        let count = orderedPhotos.count
         var affinity = Array(repeating: Array(repeating: 0.0, count: count), count: count)
         if count > 1 {
             for i in 0..<(count - 1) {
                 for j in (i + 1)..<count {
-                    let value = try await similarity(photos[i].id, photos[j].id)
+                    let value = try await similarity(orderedPhotos[i].id, orderedPhotos[j].id)
                     guard value.isFinite, (0...1).contains(value) else {
-                        throw CurationError.invalidSimilarity(photos[i].id, photos[j].id)
+                        throw CurationError.invalidSimilarity(orderedPhotos[i].id, orderedPhotos[j].id)
                     }
                     affinity[i][j] = value
                     affinity[j][i] = value
@@ -90,7 +96,7 @@ public struct CurationEngine: Sendable {
 
         var groups: [Int: [PhotoCandidate]] = [:]
         for index in photos.indices {
-            groups[root(index, &parent), default: []].append(photos[index])
+            groups[root(index, &parent), default: []].append(orderedPhotos[index])
         }
         let clusters = groups.values.map(PhotoCluster.init(photos:)).sorted {
             let a = $0.photos.first?.creationDate ?? .distantPast
