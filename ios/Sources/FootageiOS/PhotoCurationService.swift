@@ -77,6 +77,8 @@ public final class PhotoCurationService {
             features: features,
             deepAnalysis: deepAnalysis
         )
+        let metadataStore = try CurationMetadataStore.applicationStore()
+        try await metadataStore.save(result)
         return PhotoCurationSession(result: result, assetsByID: assetMap)
     }
 
