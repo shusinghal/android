@@ -15,13 +15,15 @@ targets:
       - path: App
       - path: Sources/FootageCore
       - path: Sources/FootageiOS
+      - path: ../app/src/main/assets/models/nima_aesthetic.tflite
+        buildPhase: resources
+      - path: ../app/src/main/assets/models/mobilenet_v3_feature_vector.tflite
+        buildPhase: resources
+      - path: ../app/src/main/assets/models/facenet_mobile.tflite
+        buildPhase: resources
     dependencies:
       - package: LiteRT-Swift
         product: TensorFlowLite
-    resources:
-      - path: ../app/src/main/assets/models/nima_aesthetic.tflite
-      - path: ../app/src/main/assets/models/mobilenet_v3_feature_vector.tflite
-      - path: ../app/src/main/assets/models/facenet_mobile.tflite
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.footage.app
@@ -31,3 +33,4 @@ targets:
         INFOPLIST_FILE: Info.plist
         GENERATE_INFOPLIST_FILE: NO
         SUPPORTS_MACCATALYST: NO
+        EXCLUDED_ARCHS[sdk=iphonesimulator*]: x86_64
