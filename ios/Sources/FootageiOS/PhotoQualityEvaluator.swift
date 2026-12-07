@@ -92,7 +92,7 @@ public final class PhotoQualityEvaluator {
     }
 
     private func technicalMetrics(_ p: [UInt8], width w: Int, height h: Int, subjectBounds: CGRect?) -> Technical {
-        let bounds = subjectBounds ?? CGRect(x: Double(w) * 0.25, y: Double(h) * 0.25, width: Double(w) * 0.5, height: Double(h) * 0.5)
+        let bounds = subjectBounds ?? CGRect(x: CGFloat(w) * 0.25, y: CGFloat(h) * 0.25, width: CGFloat(w) * 0.5, height: CGFloat(h) * 0.5)
         let step = max(1, Int(sqrt(Double(w * h) / 1000)))
         var subjectCount = 0, backgroundCount = 0
         var subjectLum = 0.0
@@ -102,7 +102,7 @@ public final class PhotoQualityEvaluator {
         for y in stride(from: 0, to: h, by: step) {
             for x in stride(from: 0, to: w, by: step) {
                 let lum = luminance(p, width: w, x: x, y: y)
-                if bounds.contains(CGPoint(x: x, y: y)) {
+                if bounds.contains(CGPoint(x: CGFloat(x), y: CGFloat(y))) {
                     subjectCount += 1
                     subjectLum += lum
                     if lum < 0.025 { subjectCrushed += 1 }
@@ -172,8 +172,8 @@ public final class PhotoQualityEvaluator {
             let ideals = [(1.0 / 3, 1.0 / 3), (2.0 / 3, 1.0 / 3), (1.0 / 3, 2.0 / 3), (2.0 / 3, 2.0 / 3)]
             var best = 0.0
             for face in faces {
-                let centerX = face.midX * Double(w)
-                let centerY = (1 - face.midY) * Double(h)
+                let centerX = Double(face.midX) * Double(w)
+                let centerY = (1 - Double(face.midY)) * Double(h)
                 for (ix, iy) in ideals {
                     let dx = abs(centerX - ix * Double(w)) / (Double(w) / 2)
                     let dy = abs(centerY - iy * Double(h)) / (Double(h) / 2)
@@ -184,8 +184,8 @@ public final class PhotoQualityEvaluator {
         } else if let subjectBounds, !subjectBounds.isEmpty {
             let ideals = [(1.0 / 3, 1.0 / 3), (2.0 / 3, 1.0 / 3), (1.0 / 3, 2.0 / 3), (2.0 / 3, 2.0 / 3)]
             composition = ideals.map { ix, iy in
-                let dx = abs(subjectBounds.midX - ix * Double(w)) / (Double(w) / 2)
-                let dy = abs(subjectBounds.midY - iy * Double(h)) / (Double(h) / 2)
+                let dx = abs(Double(subjectBounds.midX) - ix * Double(w)) / (Double(w) / 2)
+                let dy = abs(Double(subjectBounds.midY) - iy * Double(h)) / (Double(h) / 2)
                 return min(1, max(0, 1 - sqrt(dx * dx + dy * dy) / 1.2))
             }.max() ?? 0
         } else {
@@ -313,7 +313,7 @@ public final class PhotoQualityEvaluator {
             context.interpolationQuality = .high
             context.translateBy(x: 0, y: CGFloat(height))
             context.scaleBy(x: 1, y: -1)
-            context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+            context.draw(image, in: CGRect(x: 0, y: 0, width: CGFloat(width), height: CGFloat(height)))
             return context.makeImage()
         }() else { throw PhotoFeatureExtractionError.imageResizingFailed }
         return output
@@ -330,7 +330,7 @@ public final class PhotoQualityEvaluator {
             ) else { return false }
             context.translateBy(x: 0, y: CGFloat(height))
             context.scaleBy(x: 1, y: -1)
-            context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+            context.draw(image, in: CGRect(x: 0, y: 0, width: CGFloat(width), height: CGFloat(height)))
             return true
         }
         guard success else { throw PhotoFeatureExtractionError.pixelBufferFailed }
@@ -344,6 +344,6 @@ public final class PhotoQualityEvaluator {
         let right = max(0, min(width, Int(union.maxX * CGFloat(width))))
         let top = max(0, min(height, Int((1 - union.maxY) * CGFloat(height))))
         let bottom = max(0, min(height, Int((1 - union.minY) * CGFloat(height))))
-        return CGRect(x: left, y: top, width: max(0, right - left), height: max(0, bottom - top))
+        return CGRect(x: CGFloat(left), y: CGFloat(top), width: CGFloat(max(0, right - left)), height: CGFloat(max(0, bottom - top)))
     }
 }
