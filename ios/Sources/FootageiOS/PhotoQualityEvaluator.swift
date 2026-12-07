@@ -1,7 +1,6 @@
 import Foundation
 import CoreGraphics
 import Vision
-import FootageCore
 
 public struct PhotoQualityBreakdown: Sendable {
     public let technical: Double
