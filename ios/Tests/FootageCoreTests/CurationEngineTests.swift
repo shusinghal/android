@@ -110,6 +110,24 @@ final class CurationEngineTests: XCTestCase {
         XCTAssertEqual(result.review[0].photos.map(\.id), ["a", "b"])
     }
 
+
+    func testHigherScoringRejectedPhotoCannotBecomeBestTake() async throws {
+        let input = [
+            PhotoCandidate(id: "blurry", qualityScore: 98, rejectionReason: .blurry),
+            PhotoCandidate(id: "usable", qualityScore: 82)
+        ]
+        let result = try await CurationEngine().curate(input) { _, _ in 0.95 }
+        XCTAssertEqual(result.keepers.map(\.id), ["usable"])
+        XCTAssertEqual(result.clusters.first?.photos.first?.id, "blurry")
+    }
+
+    func testAnalysisFailureNeverBecomesKeeper() async throws {
+        let failed = PhotoCandidate(id: "failed", qualityScore: 100, rejectionReason: .analysisFailed)
+        let result = try await CurationEngine().curate([failed]) { _, _ in 0 }
+        XCTAssertTrue(result.keepers.isEmpty)
+        XCTAssertEqual(result.review.count, 1)
+    }
+
     func testLargeInputProducesEveryPhotoExactlyOnce() async throws {
         let input = (0..<120).map { photo("p\($0)", Double($0 % 101)) }
         let result = try await CurationEngine().curate(input) { a, b in
