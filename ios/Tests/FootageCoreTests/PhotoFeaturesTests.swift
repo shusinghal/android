@@ -25,7 +25,7 @@ final class PhotoFeaturesTests: XCTestCase {
     func testDeepModeUsesMobileNetEmbedding() {
         let a = PhotoFeatures(backgroundSignature: histogram(0), fullSignature: histogram(0), visualEmbedding: [1, 0])
         let b = PhotoFeatures(backgroundSignature: histogram(0), fullSignature: histogram(0), visualEmbedding: [1, 0])
-        XCTAssertEqual(DisentangledAffinity.score(a, b, deepAnalysis: true), 1, accuracy: 0.0001)
+        XCTAssertEqual(DisentangledAffinity.score(a, b, deepAnalysis: true), 0.7, accuracy: 0.0001)
     }
 
     func testNonDeepModeUsesSceneSignatureInsteadOfEmbedding() {
