@@ -16,6 +16,7 @@ public final class OnDeviceImageModels: @unchecked Sendable {
     private let lock = NSLock()
     private var nimaInterpreter: Interpreter
     private var embeddingInterpreter: Interpreter
+    private var faceInterpreter: Interpreter
     private let inputSize = 224
 
     public init(bundle: Bundle = .main, threadCount: Int = 2) throws {
@@ -29,14 +30,21 @@ public final class OnDeviceImageModels: @unchecked Sendable {
         var options = Interpreter.Options()
         options.threadCount = max(1, threadCount)
         let nima = try Interpreter(modelPath: nimaPath, options: options)
+        guard let facePath = bundle.path(forResource: "facenet_mobile", ofType: "tflite") else {
+            throw OnDeviceModelError.modelFileMissing("facenet_mobile.tflite")
+        }
         let embedding = try Interpreter(modelPath: embeddingPath, options: options)
+        let face = try Interpreter(modelPath: facePath, options: options)
         try nima.allocateTensors()
         try embedding.allocateTensors()
+        try face.allocateTensors()
 
         let nimaInput = try nima.input(at: 0).shape.dimensions
         let nimaOutput = try nima.output(at: 0).shape.dimensions
         let embeddingInput = try embedding.input(at: 0).shape.dimensions
         let embeddingOutput = try embedding.output(at: 0).shape.dimensions
+        let faceInput = try face.input(at: 0).shape.dimensions
+        let faceOutput = try face.output(at: 0).shape.dimensions
 
         guard nimaInput == [1, 224, 224, 3], nimaOutput.reduce(1, *) == 10 else {
             throw OnDeviceModelError.unexpectedTensorShape("NIMA input/output: \(nimaInput) / \(nimaOutput)")
@@ -44,9 +52,13 @@ public final class OnDeviceImageModels: @unchecked Sendable {
         guard embeddingInput == [1, 224, 224, 3], embeddingOutput.reduce(1, *) == 1280 else {
             throw OnDeviceModelError.unexpectedTensorShape("MobileNet input/output: \(embeddingInput) / \(embeddingOutput)")
         }
+        guard faceInput == [1, 112, 112, 3], faceOutput.reduce(1, *) == 192 else {
+            throw OnDeviceModelError.unexpectedTensorShape("FaceNet input/output: \(faceInput) / \(faceOutput)")
+        }
 
         self.nimaInterpreter = nima
         self.embeddingInterpreter = embedding
+        self.faceInterpreter = face
     }
 
     /// Returns NIMA's expected rating normalized to 0...1, matching Android.
@@ -90,6 +102,23 @@ public final class OnDeviceImageModels: @unchecked Sendable {
         return vector
     }
 
+    /// Returns the 192-dimensional MobileFaceNet identity vector for a face crop.
+    public func faceEmbedding(for faceCrop: CGImage) throws -> [Float] {
+        let input = try Self.rgbTensor(from: faceCrop, size: 112, normalization: .faceNet)
+        let inputData = Self.data(from: input)
+
+        lock.lock()
+        defer { lock.unlock() }
+        try faceInterpreter.copy(inputData, toInputAt: 0)
+        try faceInterpreter.invoke()
+        let output = try faceInterpreter.output(at: 0).data
+        let vector = Self.floatArray(from: output)
+        guard vector.count == 192, vector.allSatisfy(\.isFinite) else {
+            throw OnDeviceModelError.invalidModelOutput("FaceNet must return 192 finite floats")
+        }
+        return vector
+    }
+
     public static func cosineSimilarity(_ first: [Float], _ second: [Float]) -> Double {
         guard !first.isEmpty, first.count == second.count else { return 0 }
         var dot = 0.0
@@ -110,11 +139,12 @@ public final class OnDeviceImageModels: @unchecked Sendable {
     private enum Normalization {
         case unit
         case minusOneToOne
+        case faceNet
     }
 
-    private static func rgbTensor(from image: CGImage, normalization: Normalization) throws -> [Float] {
-        let width = 224
-        let height = 224
+    private static func rgbTensor(from image: CGImage, size: Int = 224, normalization: Normalization) throws -> [Float] {
+        let width = size
+        let height = size
         var pixels = [UInt8](repeating: 0, count: width * height * 4)
         let rendered = pixels.withUnsafeMutableBytes { buffer -> Bool in
             guard let context = CGContext(
@@ -127,6 +157,8 @@ public final class OnDeviceImageModels: @unchecked Sendable {
                 bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue
             ) else { return false }
             context.interpolationQuality = .high
+            context.translateBy(x: 0, y: CGFloat(height))
+            context.scaleBy(x: 1, y: -1)
             context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
             return true
         }
@@ -140,6 +172,7 @@ public final class OnDeviceImageModels: @unchecked Sendable {
                 switch normalization {
                 case .unit: values.append(value / 255)
                 case .minusOneToOne: values.append((value - 127.5) / 127.5)
+                case .faceNet: values.append((value - 127.5) / 128)
                 }
             }
         }
