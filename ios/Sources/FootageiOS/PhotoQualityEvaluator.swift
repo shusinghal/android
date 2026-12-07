@@ -29,13 +29,11 @@ public final class PhotoQualityEvaluator: @unchecked Sendable {
     public func evaluate(_ image: CGImage, deepAnalysis: Bool) throws -> PhotoQualityAssessment {
         let image = try resized(image, maxWidth: 1920, maxHeight: 1080)
         let facesRequest = VNDetectFaceRectanglesRequest()
-        let labelsRequest = VNClassifyImageRequest()
-        try VNImageRequestHandler(cgImage: image).perform([facesRequest, labelsRequest])
+        try VNImageRequestHandler(cgImage: image).perform([facesRequest])
         let faces = (facesRequest.results ?? [])
             .filter { $0.boundingBox.width * $0.boundingBox.height > 0.015 }
             .sorted { $0.boundingBox.width > $1.boundingBox.width }
             .prefix(4)
-        let labels = (labelsRequest.results ?? []).map(\.identifier)
         let subjectBounds = unionBounds(faces.map(\.boundingBox), width: image.width, height: image.height)
         let pixels = try raster(image)
 
@@ -53,13 +51,15 @@ public final class PhotoQualityEvaluator: @unchecked Sendable {
         }
 
         let expression = faces.isEmpty ? 0.8 : 0.7
+        if technical.sharpness < 0.12 {
+            return PhotoQualityAssessment(
+                score: 10,
+                rejectionReason: .blurry,
+                breakdown: PhotoQualityBreakdown(technical: technical.score, expression: 0, aesthetic: 0)
+            )
+        }
         let nightBoost = technical.isNight && technical.subjectLuminance >= 0.12 && technical.sharpness >= 0.35 ? 0.18 : 0
         let final = min(1, max(0, expression * 0.4 + technical.score * 0.2 + aesthetic * 0.4 + nightBoost))
-
-        let intentionalClosedEyes = labels.contains { label in
-            ["prayer", "spirituality", "worship", "meditation", "sleep", "baby", "cradle", "sunset", "candle", "concert"]
-                .contains { label.localizedCaseInsensitiveContains($0) }
-        } && aesthetic > 0.65
 
         let reason: PhotoRejectionReason
         if technical.sharpness < 0.12 {
@@ -71,7 +71,6 @@ public final class PhotoQualityEvaluator: @unchecked Sendable {
         } else {
             reason = .none
         }
-        _ = intentionalClosedEyes // No eye-state signal is available from Vision's face rectangle request.
         return PhotoQualityAssessment(
             score: final * 100,
             rejectionReason: reason,
