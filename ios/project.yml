@@ -18,6 +18,7 @@ targets:
     resources:
       - path: ../app/src/main/assets/models/nima_aesthetic.tflite
       - path: ../app/src/main/assets/models/mobilenet_v3_feature_vector.tflite
+      - path: ../app/src/main/assets/models/facenet_mobile.tflite
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.footage.app
