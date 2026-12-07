@@ -1,7 +1,6 @@
 import Foundation
 import CoreGraphics
 import Vision
-import FootageCore
 
 public enum PhotoFeatureExtractionError: Error {
     case imageResizingFailed
