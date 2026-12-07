@@ -46,21 +46,24 @@ final class CurationEngineTests: XCTestCase {
     }
 
     func testSimilarityThresholdIsInclusive() async throws {
-        let result = try await CurationEngine(configuration: .init(similarityThreshold: 0.88))
-            .curate([photo("a", 90), photo("b", 95)]) { _, _ in 0.88 }
+        let result = try await CurationEngine(configuration: .init(similarityThreshold: 0.48))
+            .curate([photo("a", 90), photo("b", 95)]) { _, _ in 0.48 }
         XCTAssertEqual(result.clusters.count, 1)
         XCTAssertEqual(result.keepers.map(\.id), ["b"])
     }
 
-    func testConnectedComponentsAreIndependentOfInputOrdering() async throws {
+    func testCompleteLinkRejectsWeakSimilarityChainsIndependentOfInputOrdering() async throws {
         func sim(_ a: String, _ b: String) -> Double {
             Set([a, b]) == Set(["a", "b"]) || Set([a, b]) == Set(["b", "c"]) ? 0.95 : 0.1
         }
         let engine = CurationEngine()
         let first = try await engine.curate([photo("a", 80), photo("b", 90), photo("c", 85)]) { sim($0, $1) }
         let second = try await engine.curate([photo("c", 85), photo("a", 80), photo("b", 90)]) { sim($0, $1) }
-        XCTAssertEqual(first.clusters.map { Set($0.photos.map(\.id)) }, second.clusters.map { Set($0.photos.map(\.id)) })
-        XCTAssertEqual(first.keepers.map(\.id), ["b"])
+        XCTAssertEqual(first.clusters.count, 2)
+        XCTAssertEqual(second.clusters.count, 2)
+        XCTAssertEqual(Set(first.clusters.map { $0.photos.map(\.id).sorted().joined(separator: ",") }),
+                       Set(second.clusters.map { $0.photos.map(\.id).sorted().joined(separator: ",") }))
+        XCTAssertEqual(Set(first.keepers.map(\.id)), ["b", "c"])
     }
 
     func testDuplicateIdentifiersFailFast() async {
