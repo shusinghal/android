@@ -20,7 +20,8 @@ public final class PhotoFeatureExtractor: @unchecked Sendable {
         let image = try resized(source, maxWidth: 1920, maxHeight: 1080)
         let faceRequest = VNDetectFaceRectanglesRequest()
         let labelRequest = VNClassifyImageRequest()
-        try VNImageRequestHandler(cgImage: image).perform([faceRequest, labelRequest])
+        let saliencyRequest = VNGenerateObjectnessBasedSaliencyImageRequest()
+        try VNImageRequestHandler(cgImage: image).perform([faceRequest, labelRequest, saliencyRequest])
 
         let faces = (faceRequest.results ?? [])
             .filter { $0.boundingBox.width * $0.boundingBox.height > 0.015 }
@@ -31,9 +32,15 @@ public final class PhotoFeatureExtractor: @unchecked Sendable {
             .filter { $0.confidence >= 0.10 }
             .prefix(12)
             .map { $0.identifier })
+        let salientBoxes = (saliencyRequest.results?.first?.salientObjects ?? [])
+            .sorted { $0.boundingBox.width > $1.boundingBox.width }
+            .prefix(3)
+            .map(\.boundingBox)
 
         let pixels = try rgbaPixels(image)
-        let subjectBounds = unionBounds(faces.map(\.boundingBox), width: image.width, height: image.height)
+        let subjectBoxes = faces.isEmpty ? Array(salientBoxes) : faces.map(\.boundingBox)
+        let subjectBounds = unionBounds(subjectBoxes, width: image.width, height: image.height)
+        let colorLabels = extractColorLabels(pixels, width: image.width, height: image.height)
         let fullSignature = histogram(pixels, width: image.width, height: image.height, excluding: nil)
         let backgroundSignature = histogram(pixels, width: image.width, height: image.height, excluding: subjectBounds)
 
@@ -46,7 +53,7 @@ public final class PhotoFeatureExtractor: @unchecked Sendable {
             : []
 
         return PhotoFeatures(
-            semanticLabels: labels,
+            semanticLabels: labels.union(colorLabels),
             backgroundSignature: backgroundSignature,
             fullSignature: fullSignature,
             visualEmbedding: visualEmbedding,
@@ -117,6 +124,32 @@ public final class PhotoFeatureExtractor: @unchecked Sendable {
         ).integral
         guard rect.width > 0, rect.height > 0 else { return nil }
         return image.cropping(to: rect)
+    }
+
+    private func extractColorLabels(_ pixels: [UInt8], width: Int, height: Int) -> Set<String> {
+        var counts: [String: Int] = [:]
+        for row in 0..<5 {
+            for column in 0..<5 {
+                let x = min(width - 1, (column * width / 5) + width / 10)
+                let y = min(height - 1, (row * height / 5) + height / 10)
+                let offset = (y * width + x) * 4
+                let r = Float(pixels[offset]) / 255
+                let g = Float(pixels[offset + 1]) / 255
+                let b = Float(pixels[offset + 2]) / 255
+                let (hue, saturation, value) = hsv(r, g, b)
+                let name: String
+                if value < 0.15 { name = "Black" }
+                else if saturation < 0.15 { name = "Gray" }
+                else if hue < 20 || hue > 340 { name = "Red" }
+                else if hue < 50 { name = "Orange" }
+                else if hue < 70 { name = "Yellow" }
+                else if hue < 160 { name = "Green" }
+                else if hue < 260 { name = "Blue" }
+                else { name = "Purple" }
+                counts[name, default: 0] += 1
+            }
+        }
+        return Set(counts.sorted { $0.value > $1.value }.prefix(2).map { "COLOR_\\($0.key)" })
     }
 
     /// 32-bin HSV histogram: 16 hue bins, 8 saturation bins, 8 value bins.
