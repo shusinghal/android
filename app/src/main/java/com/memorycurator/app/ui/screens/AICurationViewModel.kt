@@ -408,8 +408,14 @@ class AICurationViewModel(
         }
     }
 
-    private var pendingDeleteIds: List<Long> = emptyList()
-    private var pendingIsTrashOperation: Boolean = true
+    enum class MediaOperationType {
+        TRASH,
+        DELETE,
+        RESTORE
+    }
+
+    private var pendingIds: List<Long> = emptyList()
+    private var pendingOperationType: MediaOperationType? = null
 
     fun deletePhoto(photoId: Long, context: Context, isPermanent: Boolean = false) {
         deletePhotos(listOf(photoId), context, isPermanent)
@@ -418,13 +424,14 @@ class AICurationViewModel(
     fun deletePhotos(photoIds: List<Long>, context: Context, isPermanent: Boolean = false) {
         if (photoIds.isEmpty() || _deleteRequest.value != null) return
         val ids = photoIds.distinct()
+        val opType = if (isPermanent) MediaOperationType.DELETE else MediaOperationType.TRASH
 
         viewModelScope.launch {
             val uris = resolveUrisForIds(ids)
             if (uris.isEmpty()) return@launch
 
-            pendingDeleteIds = ids
-            pendingIsTrashOperation = !isPermanent
+            pendingIds = ids
+            pendingOperationType = opType
 
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 runCatching {
@@ -436,8 +443,9 @@ class AICurationViewModel(
                 }.onSuccess { pendingIntent ->
                     _deleteRequest.value = IntentSenderRequest.Builder(pendingIntent.intentSender).build()
                 }.onFailure { e ->
-                    pendingDeleteIds = emptyList()
-                    _syncStatus.value = "Could not request deletion: ${e.localizedMessage}"
+                    pendingIds = emptyList()
+                    pendingOperationType = null
+                    _syncStatus.value = "Could not request operation: ${e.localizedMessage}"
                 }
             } else if (Build.VERSION.SDK_INT == Build.VERSION_CODES.Q) {
                 withContext(Dispatchers.IO) {
@@ -464,11 +472,12 @@ class AICurationViewModel(
                     } else {
                         val successfulIds = ids - failedIds.toSet()
                         if (successfulIds.isNotEmpty()) {
-                            pendingDeleteIds = successfulIds
+                            pendingIds = successfulIds
                             onDeleteRequestResult(true)
                         } else {
-                            pendingDeleteIds = emptyList()
-                            _syncStatus.value = "Failed to delete selected photos."
+                            pendingIds = emptyList()
+                            pendingOperationType = null
+                            _syncStatus.value = "Failed to process selected photos."
                         }
                     }
                 }
@@ -526,22 +535,27 @@ class AICurationViewModel(
             val uris = resolveUrisForIds(ids)
             if (uris.isEmpty()) return@launch
 
+            pendingIds = ids
+            pendingOperationType = MediaOperationType.RESTORE
+
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 runCatching {
                     MediaStore.createTrashRequest(context.contentResolver, uris, false)
                 }.onSuccess { pendingIntent ->
-                    pendingDeleteIds = ids
-                    pendingIsTrashOperation = false
                     _deleteRequest.value = IntentSenderRequest.Builder(pendingIntent.intentSender).build()
                 }.onFailure { e ->
+                    pendingIds = emptyList()
+                    pendingOperationType = null
                     _syncStatus.value = "Could not request restore: ${e.localizedMessage}"
                 }
             } else {
                 withContext(Dispatchers.IO) {
                     repository.restoreMedia(ids)
-                    mediaIndexer.indexMedia()
+                    for (uri in uris) {
+                        mediaIndexer.indexUri(uri)
+                    }
                 }
-                _syncStatus.value = "Restored photos"
+                onDeleteRequestResult(true)
             }
         }
     }
@@ -551,35 +565,91 @@ class AICurationViewModel(
     }
 
     fun onDeleteRequestResult(confirmed: Boolean) {
-        val ids = pendingDeleteIds
-        val isTrash = pendingIsTrashOperation
-        pendingDeleteIds = emptyList()
+        val ids = pendingIds
+        val opType = pendingOperationType
+        pendingIds = emptyList()
+        pendingOperationType = null
         _deleteRequest.value = null
 
-        if (!confirmed || ids.isEmpty()) {
+        if (!confirmed || ids.isEmpty() || opType == null) {
+            // User cancelled prompt or no active operation.
+            // Do NOT modify database records.
+            // Do NOT display success messages.
+            // Preserve the photo's previous state.
             return
         }
 
         viewModelScope.launch {
             _isSyncing.value = true
             try {
-                withContext(Dispatchers.IO) {
-                    repository.deleteMediaFromDb(ids)
-                }
+                when (opType) {
+                    MediaOperationType.TRASH -> {
+                        withContext(Dispatchers.IO) {
+                            repository.deleteMediaFromDb(ids)
+                        }
+                        _analysisResults.update { currentList ->
+                            currentList.filter { it.photo.id !in ids }
+                        }
+                        _selectedIds.value = _selectedIds.value - ids.toSet()
+                        if (_selectedIds.value.isEmpty()) {
+                            toggleSelectionMode(false)
+                        }
+                        _syncStatus.value = "Moved to system trash"
+                        withContext(Dispatchers.IO) {
+                            delay(300)
+                            mediaIndexer.indexMedia()
+                        }
+                    }
 
-                _analysisResults.update { currentList ->
-                    currentList.filter { it.photo.id !in ids }
-                }
-                _selectedIds.value = _selectedIds.value - ids.toSet()
-                if (_selectedIds.value.isEmpty()) {
-                    toggleSelectionMode(false)
-                }
+                    MediaOperationType.DELETE -> {
+                        withContext(Dispatchers.IO) {
+                            repository.deleteMediaFromDb(ids)
+                        }
+                        _analysisResults.update { currentList ->
+                            currentList.filter { it.photo.id !in ids }
+                        }
+                        _selectedIds.value = _selectedIds.value - ids.toSet()
+                        if (_selectedIds.value.isEmpty()) {
+                            toggleSelectionMode(false)
+                        }
+                        _syncStatus.value = "Permanently deleted"
+                        withContext(Dispatchers.IO) {
+                            delay(300)
+                            mediaIndexer.indexMedia()
+                        }
+                    }
 
-                _syncStatus.value = if (isTrash) "Moved to system trash" else "Permanently deleted"
+                    MediaOperationType.RESTORE -> {
+                        withContext(Dispatchers.IO) {
+                            repository.restoreMedia(ids)
+                            val uris = resolveUrisForIds(ids)
+                            for (uri in uris) {
+                                mediaIndexer.indexUri(uri)
+                            }
+                        }
 
-                withContext(Dispatchers.IO) {
-                    delay(300)
-                    mediaIndexer.indexMedia()
+                        val restoredPhotos = allPhotosFromSession.filter { it.id in ids }
+                        if (restoredPhotos.isNotEmpty()) {
+                            _analysisResults.update { currentList ->
+                                val currentIds = currentList.map { it.photo.id }.toSet()
+                                val newItems = restoredPhotos.filter { it.id !in currentIds }.map { photo ->
+                                    CuratedResult(
+                                        photo = photo,
+                                        score = 1.0f,
+                                        isBestTake = false,
+                                        rejectionReason = RejectionReason.NONE
+                                    )
+                                }
+                                currentList + newItems
+                            }
+                        }
+
+                        _selectedIds.value = _selectedIds.value - ids.toSet()
+                        if (_selectedIds.value.isEmpty()) {
+                            toggleSelectionMode(false)
+                        }
+                        _syncStatus.value = "Restored from system trash"
+                    }
                 }
             } finally {
                 _isSyncing.value = false

@@ -5,6 +5,8 @@ import org.junit.Test
 
 class DeletionAndTrashLogicTest {
 
+    enum class OperationType { TRASH, DELETE, RESTORE }
+
     @Test
     fun testMediaStoreUriResolution_handlesImageAndVideoMediaTypes() {
         fun resolveBaseUri(isVideo: Boolean): String {
@@ -26,32 +28,139 @@ class DeletionAndTrashLogicTest {
     }
 
     @Test
-    fun testCancellation_doesNotFilterResultsOrUpdateDb() {
+    fun testCancellation_doesNotModifyDbOrDisplaySuccessMessage() {
         val isConfirmed = false
-        val activeIds = mutableListOf(1L, 2L, 3L)
-        val pendingDeleteIds = listOf(2L)
+        val activeDbIds = mutableListOf(10L, 20L, 30L)
+        val activeMemoryIds = mutableListOf(10L, 20L, 30L)
+        val pendingIds = listOf(20L)
+        val opType = OperationType.TRASH
+        var feedbackMessage: String? = null
 
-        // Simulating onDeleteRequestResult(confirmed = false)
-        if (isConfirmed && pendingDeleteIds.isNotEmpty()) {
-            activeIds.removeAll(pendingDeleteIds)
+        if (isConfirmed && pendingIds.isNotEmpty()) {
+            when (opType) {
+                OperationType.TRASH -> {
+                    activeDbIds.removeAll(pendingIds)
+                    activeMemoryIds.removeAll(pendingIds)
+                    feedbackMessage = "Success"
+                }
+                OperationType.DELETE -> {
+                    activeDbIds.removeAll(pendingIds)
+                    activeMemoryIds.removeAll(pendingIds)
+                    feedbackMessage = "Deleted"
+                }
+                OperationType.RESTORE -> {
+                    feedbackMessage = "Restored"
+                }
+            }
         }
 
-        assertEquals("Active IDs must remain unchanged when system prompt is cancelled", 3, activeIds.size)
-        assertTrue(activeIds.contains(2L))
+        assertEquals("Active DB records must not be changed on cancellation", 3, activeDbIds.size)
+        assertEquals("Active Memory records must not be changed on cancellation", 3, activeMemoryIds.size)
+        assertNull("Feedback message must not be displayed on cancellation", feedbackMessage)
+        assertTrue(activeDbIds.contains(20L))
     }
 
     @Test
-    fun testSuccessfulDeletion_filtersResultsInstantly() {
+    fun testTrashOperation_removesPhotoFromActiveGalleryAndDb() {
         val isConfirmed = true
-        val activeIds = mutableListOf(1L, 2L, 3L)
-        val pendingDeleteIds = listOf(2L)
+        val activeDbIds = mutableListOf(10L, 20L, 30L)
+        val activeMemoryIds = mutableListOf(10L, 20L, 30L)
+        val pendingIds = listOf(20L)
+        val opType = OperationType.TRASH
+        var feedbackMessage: String? = null
 
-        // Simulating onDeleteRequestResult(confirmed = true)
-        if (isConfirmed && pendingDeleteIds.isNotEmpty()) {
-            activeIds.removeAll(pendingDeleteIds)
+        if (isConfirmed && pendingIds.isNotEmpty()) {
+            when (opType) {
+                OperationType.TRASH -> {
+                    activeDbIds.removeAll(pendingIds)
+                    activeMemoryIds.removeAll(pendingIds)
+                    feedbackMessage = "Moved to system trash"
+                }
+                OperationType.DELETE -> {
+                    activeDbIds.removeAll(pendingIds)
+                    activeMemoryIds.removeAll(pendingIds)
+                    feedbackMessage = "Permanently deleted"
+                }
+                OperationType.RESTORE -> {
+                    feedbackMessage = "Restored from system trash"
+                }
+            }
         }
 
-        assertEquals("Deleted ID must be removed from active IDs", 2, activeIds.size)
-        assertFalse(activeIds.contains(2L))
+        assertEquals("Trashed item must be removed from active DB", 2, activeDbIds.size)
+        assertEquals("Trashed item must be removed from active memory", 2, activeMemoryIds.size)
+        assertFalse(activeDbIds.contains(20L))
+        assertEquals("Moved to system trash", feedbackMessage)
+    }
+
+    @Test
+    fun testPermanentDeleteOperation_removesPhotoFromActiveGalleryAndDb() {
+        val isConfirmed = true
+        val activeDbIds = mutableListOf(10L, 20L, 30L)
+        val activeMemoryIds = mutableListOf(10L, 20L, 30L)
+        val pendingIds = listOf(20L)
+        val opType = OperationType.DELETE
+        var feedbackMessage: String? = null
+
+        if (isConfirmed && pendingIds.isNotEmpty()) {
+            when (opType) {
+                OperationType.TRASH -> {
+                    activeDbIds.removeAll(pendingIds)
+                    activeMemoryIds.removeAll(pendingIds)
+                    feedbackMessage = "Moved to system trash"
+                }
+                OperationType.DELETE -> {
+                    activeDbIds.removeAll(pendingIds)
+                    activeMemoryIds.removeAll(pendingIds)
+                    feedbackMessage = "Permanently deleted"
+                }
+                OperationType.RESTORE -> {
+                    feedbackMessage = "Restored from system trash"
+                }
+            }
+        }
+
+        assertEquals("Deleted item must be permanently removed from DB", 2, activeDbIds.size)
+        assertEquals("Deleted item must be permanently removed from memory", 2, activeMemoryIds.size)
+        assertFalse(activeDbIds.contains(20L))
+        assertEquals("Permanently deleted", feedbackMessage)
+    }
+
+    @Test
+    fun testRestoreOperation_preservesRecordAndMakesPhotoVisible() {
+        val isConfirmed = true
+        val activeDbIds = mutableListOf(10L, 30L)
+        val activeMemoryIds = mutableListOf(10L, 30L)
+        val pendingIds = listOf(20L)
+        val opType = OperationType.RESTORE
+        var feedbackMessage: String? = null
+
+        if (isConfirmed && pendingIds.isNotEmpty()) {
+            when (opType) {
+                OperationType.TRASH -> {
+                    activeDbIds.removeAll(pendingIds)
+                    activeMemoryIds.removeAll(pendingIds)
+                    feedbackMessage = "Moved to system trash"
+                }
+                OperationType.DELETE -> {
+                    activeDbIds.removeAll(pendingIds)
+                    activeMemoryIds.removeAll(pendingIds)
+                    feedbackMessage = "Permanently deleted"
+                }
+                OperationType.RESTORE -> {
+                    // Restore in DB and Memory
+                    for (id in pendingIds) {
+                        if (!activeDbIds.contains(id)) activeDbIds.add(id)
+                        if (!activeMemoryIds.contains(id)) activeMemoryIds.add(id)
+                    }
+                    feedbackMessage = "Restored from system trash"
+                }
+            }
+        }
+
+        assertEquals("Restored item must be added back to DB", 3, activeDbIds.size)
+        assertEquals("Restored item must be added back to memory", 3, activeMemoryIds.size)
+        assertTrue(activeDbIds.contains(20L))
+        assertEquals("Restored from system trash", feedbackMessage)
     }
 }
