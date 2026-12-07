@@ -6,6 +6,10 @@ on:
   pull_request:
     branches: [ios]
 
+concurrency:
+  group: ios-validation-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   ios-build-and-core-tests:
     runs-on: macos-15
