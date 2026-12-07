@@ -75,8 +75,8 @@ public final class PhotoLibraryAccess: ObservableObject {
     public func requestAnalysisImage(for asset: PHAsset) async -> UIImage? {
         let scale = min(1, min(1920.0 / Double(max(1, asset.pixelWidth)), 1080.0 / Double(max(1, asset.pixelHeight))))
         let targetSize = CGSize(
-            width: max(1, Int(Double(asset.pixelWidth) * scale)),
-            height: max(1, Int(Double(asset.pixelHeight) * scale))
+            width: CGFloat(max(1, Int(Double(asset.pixelWidth) * scale))),
+            height: CGFloat(max(1, Int(Double(asset.pixelHeight) * scale)))
         )
         return await withCheckedContinuation { continuation in
             let options = PHImageRequestOptions()
