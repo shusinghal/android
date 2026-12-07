@@ -3,18 +3,20 @@ import Photos
 
 @MainActor
 public struct AdaptiveGalleryView: View {
-    @StateObject private var library = PhotoLibraryAccess()
+    @StateObject private var library: PhotoLibraryAccess
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var isAnalyzing = false
     @State private var progress = 0
     @State private var progressTotal = 0
-    @State private var deepAnalysis = false
+    @AppStorage("footage.deepAnalysis") private var deepAnalysis = false
     @State private var session: PhotoCurationSession?
     @State private var showResults = false
     @State private var showError = false
     @State private var errorMessage = ""
 
-    public init() {}
+    public init(library: PhotoLibraryAccess = PhotoLibraryAccess()) {
+        _library = StateObject(wrappedValue: library)
+    }
 
     public var body: some View {
         NavigationStack {
@@ -88,7 +90,7 @@ public struct AdaptiveGalleryView: View {
             ScrollView {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: minimumCellWidth), spacing: 3)], spacing: 3) {
                     ForEach(library.assets, id: \.localIdentifier) { asset in
-                        AssetThumbnail(asset: asset, library: library)
+                        PhotoAssetThumbnail(asset: asset, library: library)
                             .aspectRatio(1, contentMode: .fill)
                             .clipped()
                     }
@@ -149,23 +151,3 @@ public struct AdaptiveGalleryView: View {
     }
 }
 
-@MainActor
-private struct AssetThumbnail: View {
-    let asset: PHAsset
-    let library: PhotoLibraryAccess
-    @State private var image: UIImage?
-
-    var body: some View {
-        Group {
-            if let image {
-                Image(uiImage: image).resizable().scaledToFill()
-            } else {
-                Rectangle().fill(.quaternary)
-            }
-        }
-        .task(id: asset.localIdentifier) {
-            image = await library.requestThumbnail(for: asset, targetSize: CGSize(width: 360, height: 360))
-        }
-        .accessibilityLabel("Photo")
-    }
-}
