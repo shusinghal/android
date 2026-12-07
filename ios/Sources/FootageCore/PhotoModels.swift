@@ -60,8 +60,8 @@ public struct CurationResult: Sendable {
             if $0.qualityScore != $1.qualityScore { return $0.qualityScore > $1.qualityScore }
             return $0.id < $1.id
         }
-        self.review = clusters.filter {
-            cluster in cluster.keeperCandidate.map { $0.qualityScore <= keeperThreshold } ?? true
+        self.review = clusters.filter { cluster in
+            (cluster.keeperCandidate.map { $0.qualityScore <= keeperThreshold } ?? true)
                 || cluster.photos.count > 1
         }
     }
