@@ -3,13 +3,16 @@
 Native SwiftUI implementation for the current Android development baseline. All iOS work is isolated under `ios/`; Android source and assets are not modified.
 
 ## Implemented
-- Native Photos access with full/limited/denied authorization states.
-- Adaptive SwiftUI gallery and Keepers / Review / Rejected results views.
+- Native Photos access with full/limited/denied authorization states and foreground refresh.
+- Adaptive SwiftUI navigation for Timeline, Maps, Albums, Photos, and Profile.
+- Date-grouped timeline, Photos albums/smart albums, and on-device location buckets.
+- Group-level Best Takes analysis from the full library, timeline days, albums, and location groups.
+- Adaptive grids, orientation support, Dynamic Type-aware sizing, and iPhone/iPad layouts.
 - Reversible app-level reject/restore state stored locally; no automatic deletion of originals.
 - Two-pass curation: score/extract image features first, then similarity clustering, then Best Take selection.
 - Complete-link clustering guard ported from Android. A proposed merge is accepted only when every cross-cluster pair meets the configured affinity threshold (0.48).
 - Best Take requires a score strictly greater than 70/100 and an eligible rejection state.
-- Highest score first within each cluster; non-best alternatives remain available in Review.
+- Highest score first within each cluster; non-best alternatives remain available in Review. Rejecting a Best Take promotes the next eligible photo above 70.
 - NIMA aesthetic, MobileNetV3 visual embedding, and MobileFaceNet identity inference using the same TFLite model assets already present in Android.
 - Vision face rectangles and scene classifications replace Android ML Kit calls where a direct iOS equivalent is not available.
 - Core unit tests and a comprehensive device/regression test plan.
@@ -32,11 +35,12 @@ swift test --package-path ios
 
 ## Porting differences and remaining work
 - Vision does not expose ML Kit's eye-open and smile probabilities. The current scorer uses the Android missing-probability fallback for detected faces (0.7) and does not invent eye-closed or expression detections.
-- Android object detection and Gemini Nano descriptions are not yet ported. Vision scene labels and face rectangles are used; non-face object bounds and generated descriptions remain to be implemented.
-- Timeline, album browsing, maps, profile, video workflows, favorites, and EXIF metadata operations are not yet ported. The current app shell is the photo gallery plus curation results.
-- TFLite inference currently uses the LiteRT Swift `TensorFlowLite` interpreter product on CPU. Metal/Core ML acceleration and memory/performance tuning require physical-device profiling.
+- Android object detection and Gemini Nano descriptions are not ported. Vision scene labels and face rectangles are used; non-face object bounds and generated descriptions remain to be implemented.
+- Map groups are created from rounded GPS coordinates on-device. Reverse geocoding/place names and map search are not implemented.
+- Video workflows, favorites, EXIF score writing, and the full onboarding experience are not yet ported.
+- TFLite inference currently uses the LiteRT Swift interpreter product on CPU. Metal/Core ML acceleration and memory/performance tuning require physical-device profiling.
 - Model tensor dimensions and preprocessing are checked at initialization, but model parity and score correlation still require a labeled Android/iPhone comparison set.
 - iOS cannot physically validate a foldable iPhone because Apple has not released one. Layouts use adaptive SwiftUI grids, Dynamic Type, and available width rather than device-model assumptions; future foldable-style narrow and wide windows are included in the test plan.
 
 ## Privacy
-Photo access is read-only during analysis. Photo bytes, thumbnails, embeddings, and metadata are processed locally. Reject/restore changes only Footage's local review state. Permanent deletion is a separate Photos operation and is never triggered by analysis.
+Photo access is read-only during analysis. Photo bytes, thumbnails, embeddings, GPS coordinates, and metadata are processed locally. Reject/restore changes only Footage's local review state. Permanent deletion is a separate Photos operation and is never triggered by analysis. iCloud-only photos that are not already local are not downloaded by the analysis pipeline.
