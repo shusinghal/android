@@ -145,7 +145,14 @@ Run on the smallest supported iPhone, standard iPhone, Plus/Max-size iPhone, com
 15. Empty, loading, permission-denied, partial-access, and error states.
 16. Foldable-style future displays: test narrow cover-like and wide inner-window sizes using resizable previews/simulator configurations. Apple has no released foldable iPhone for physical validation.
 
-## K. Performance, memory, and reliability
+## K. Device support and memory gating
+1. Devices reporting less than 8 GB physical RAM can browse but cannot start curation analysis.
+2. Analysis is blocked when os_proc_available_memory() reports less than 1.5 GB available to the app.
+3. Analysis is blocked during serious or critical thermal state.
+4. A device passing the static RAM threshold is still profiled for peak memory, jetsam, and latency; the threshold is not treated as proof of compatibility.
+5. Verify the analysis gate re-evaluates at every start rather than caching memory availability.
+
+## L. Performance, memory, and reliability
 1. Cold launch and warm launch.
 2. Scroll 10,000 thumbnails without sustained memory growth.
 3. Rapid scroll does not display stale thumbnails in reused cells.
@@ -157,7 +164,7 @@ Run on the smallest supported iPhone, standard iPhone, Plus/Max-size iPhone, com
 9. Bounded concurrent image requests and inference.
 10. Measure p50/p95 processing time and peak memory on oldest supported and current devices.
 
-## L. Privacy and security
+## M. Privacy and security
 1. No photo bytes, thumbnails, embeddings, or original GPS metadata are sent to an app backend; MapKit may request map tiles for the visible map region.
 2. No analytics or crash payload includes photo content or local identifiers.
 3. No network request is made by the photo-analysis pipeline; MapKit tile requests occur only when the Maps tab is displayed.
@@ -165,7 +172,7 @@ Run on the smallest supported iPhone, standard iPhone, Plus/Max-size iPhone, com
 5. Review-state storage is scoped to the app and handles corruption.
 6. App privacy disclosures match actual SDK/network behavior.
 
-## M. Regression and release
+## N. Regression and release
 1. Keepers count matches keeper IDs after manual rejection.
 2. Review clusters show all non-best alternatives.
 3. A photo appears in exactly one cluster.
@@ -179,7 +186,8 @@ Run on the smallest supported iPhone, standard iPhone, Plus/Max-size iPhone, com
 
 ## Known porting gaps
 - Vision does not expose ML Kit eye-open and smile probabilities. The current scorer uses the Android missing-probability fallback for detected faces; it does not infer closed eyes or facial expressions.
-- Android object detection and Gemini Nano descriptions are not ported. Vision face rectangles and scene classifications are used instead.
+- Generic ML Kit object detection is approximated with Vision objectness-based saliency regions, which are not semantically equivalent.
+- Gemini Nano descriptions are not ported; Vision classification labels provide a local fallback.
 - Map location buckets do not yet have reverse-geocoded place names or search.
 - Video workflows, favorites, EXIF score writing, and full onboarding are not yet implemented.
 - TFLite inference currently uses the LiteRT Swift interpreter on CPU. Metal/Core ML acceleration and physical-device performance tuning remain.
