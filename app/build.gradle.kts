@@ -14,15 +14,31 @@ android {
         applicationId = "com.memorycurator.app"
         minSdk = 31
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "New UI"
         ndk {
             debugSymbolLevel = "FULL"
         }
     }
 
+    signingConfigs {
+        create("release") {
+            val keystoreFile = rootProject.file("release-key.jks")
+            if (keystoreFile.exists()) {
+                storeFile = keystoreFile
+                storePassword = System.getenv("KEYSTORE_PASSWORD") ?: "my_store_password"
+                keyAlias = System.getenv("KEY_ALIAS") ?: "my_key_alias"
+                keyPassword = System.getenv("KEY_PASSWORD") ?: "my_key_password"
+            }
+        }
+    }
+
     buildTypes {
         release {
+            val keystoreFile = rootProject.file("release-key.jks")
+            if (keystoreFile.exists()) {
+                signingConfig = signingConfigs.getByName("release")
+            }
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(

@@ -66,7 +66,6 @@ class AICurationViewModel(
 
     private val _deleteRequest = MutableStateFlow<IntentSenderRequest?>(null)
     val deleteRequest: StateFlow<IntentSenderRequest?> = _deleteRequest
-    private var pendingDeleteIds: List<Long> = emptyList()
 
     private val _favoriteRequest = MutableStateFlow<IntentSenderRequest?>(null)
     val favoriteRequest: StateFlow<IntentSenderRequest?> = _favoriteRequest
@@ -409,30 +408,142 @@ class AICurationViewModel(
         }
     }
 
-    fun deletePhoto(photoId: Long, context: Context) {
-        deletePhotos(listOf(photoId), context)
+    private var pendingDeleteIds: List<Long> = emptyList()
+    private var pendingIsTrashOperation: Boolean = true
+
+    fun deletePhoto(photoId: Long, context: Context, isPermanent: Boolean = false) {
+        deletePhotos(listOf(photoId), context, isPermanent)
     }
 
-    fun deletePhotos(photoIds: List<Long>, context: Context) {
+    fun deletePhotos(photoIds: List<Long>, context: Context, isPermanent: Boolean = false) {
         if (photoIds.isEmpty() || _deleteRequest.value != null) return
         val ids = photoIds.distinct()
-        val resultMap = _analysisResults.value.associate { it.photo.id to it.photo.contentUri }
-        val sessionMap = allPhotosFromSession.associate { it.id to it.contentUri }
-        val uris = ids.map { id ->
-            resultMap[id] ?: sessionMap[id] ?: ContentUris.withAppendedId(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, id)
-        }.distinct()
-        if (uris.isEmpty()) return
 
-        // Keep database rows until Android confirms the physical deletion.
-        pendingDeleteIds = ids
-        runCatching { MediaStore.createDeleteRequest(context.contentResolver, uris) }
-            .onSuccess { pendingIntent ->
-                _deleteRequest.value = IntentSenderRequest.Builder(pendingIntent.intentSender).build()
+        viewModelScope.launch {
+            val uris = resolveUrisForIds(ids)
+            if (uris.isEmpty()) return@launch
+
+            pendingDeleteIds = ids
+            pendingIsTrashOperation = !isPermanent
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                runCatching {
+                    if (isPermanent) {
+                        MediaStore.createDeleteRequest(context.contentResolver, uris)
+                    } else {
+                        MediaStore.createTrashRequest(context.contentResolver, uris, true)
+                    }
+                }.onSuccess { pendingIntent ->
+                    _deleteRequest.value = IntentSenderRequest.Builder(pendingIntent.intentSender).build()
+                }.onFailure { e ->
+                    pendingDeleteIds = emptyList()
+                    _syncStatus.value = "Could not request deletion: ${e.localizedMessage}"
+                }
+            } else if (Build.VERSION.SDK_INT == Build.VERSION_CODES.Q) {
+                withContext(Dispatchers.IO) {
+                    var securityIntent: android.app.PendingIntent? = null
+                    val failedIds = mutableListOf<Long>()
+                    
+                    for (i in uris.indices) {
+                        val uri = uris[i]
+                        val id = ids.getOrNull(i) ?: continue
+                        try {
+                            context.contentResolver.delete(uri, null, null)
+                        } catch (e: SecurityException) {
+                            if (e is RecoverableSecurityException) {
+                                securityIntent = e.userAction.actionIntent
+                                break
+                            } else {
+                                failedIds.add(id)
+                            }
+                        }
+                    }
+
+                    if (securityIntent != null) {
+                        _deleteRequest.value = IntentSenderRequest.Builder(securityIntent.intentSender).build()
+                    } else {
+                        val successfulIds = ids - failedIds.toSet()
+                        if (successfulIds.isNotEmpty()) {
+                            pendingDeleteIds = successfulIds
+                            onDeleteRequestResult(true)
+                        } else {
+                            pendingDeleteIds = emptyList()
+                            _syncStatus.value = "Failed to delete selected photos."
+                        }
+                    }
+                }
+            } else {
+                withContext(Dispatchers.IO) {
+                    for (uri in uris) {
+                        runCatching { context.contentResolver.delete(uri, null, null) }
+                    }
+                    onDeleteRequestResult(true)
+                }
             }
-            .onFailure {
-                pendingDeleteIds = emptyList()
-                _syncStatus.value = "Could not request deletion. Try again."
+        }
+    }
+
+    private suspend fun resolveUrisForIds(ids: List<Long>): List<Uri> = withContext(Dispatchers.IO) {
+        val resultMap = _analysisResults.value.associate { it.photo.id to Pair(it.photo.contentUri, it.photo.isVideo) }
+        val sessionMap = allPhotosFromSession.associate { it.id to Pair(it.contentUri, it.isVideo) }
+        val entitiesMap = repository.getMediaEntities(ids).associate { it.id to Pair(Uri.parse(it.uri), it.mimeType?.startsWith("video") == true) }
+
+        ids.mapNotNull { id ->
+            val resultPair = resultMap[id]
+            if (resultPair != null) return@mapNotNull resultPair.first
+
+            val sessionPair = sessionMap[id]
+            if (sessionPair != null) return@mapNotNull sessionPair.first
+
+            val entityPair = entitiesMap[id]
+            if (entityPair != null) return@mapNotNull entityPair.first
+
+            // Query MediaStore to verify if it is video or image
+            val projection = arrayOf(MediaStore.Files.FileColumns._ID, MediaStore.Files.FileColumns.MEDIA_TYPE)
+            val fileUri = ContentUris.withAppendedId(MediaStore.Files.getContentUri("external"), id)
+            var isVideo = false
+            runCatching {
+                appContext.contentResolver.query(fileUri, projection, null, null, null)?.use { cursor ->
+                    if (cursor.moveToFirst()) {
+                        val mediaTypeCol = cursor.getColumnIndex(MediaStore.Files.FileColumns.MEDIA_TYPE)
+                        if (mediaTypeCol != -1) {
+                            isVideo = cursor.getInt(mediaTypeCol) == MediaStore.Files.FileColumns.MEDIA_TYPE_VIDEO
+                        }
+                    }
+                }
             }
+
+            val baseUri = if (isVideo) MediaStore.Video.Media.EXTERNAL_CONTENT_URI else MediaStore.Images.Media.EXTERNAL_CONTENT_URI
+            ContentUris.withAppendedId(baseUri, id)
+        }.distinct()
+    }
+
+    fun restorePhotos(photoIds: List<Long>, context: Context) {
+        if (photoIds.isEmpty() || _deleteRequest.value != null) return
+        val ids = photoIds.distinct()
+
+        viewModelScope.launch {
+            val uris = resolveUrisForIds(ids)
+            if (uris.isEmpty()) return@launch
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                runCatching {
+                    MediaStore.createTrashRequest(context.contentResolver, uris, false)
+                }.onSuccess { pendingIntent ->
+                    pendingDeleteIds = ids
+                    pendingIsTrashOperation = false
+                    _deleteRequest.value = IntentSenderRequest.Builder(pendingIntent.intentSender).build()
+                }.onFailure { e ->
+                    _syncStatus.value = "Could not request restore: ${e.localizedMessage}"
+                }
+            } else {
+                withContext(Dispatchers.IO) {
+                    repository.restoreMedia(ids)
+                    mediaIndexer.indexMedia()
+                }
+                _syncStatus.value = "Restored photos"
+            }
+        }
     }
 
     fun consumeDeleteRequest() {
@@ -441,20 +552,35 @@ class AICurationViewModel(
 
     fun onDeleteRequestResult(confirmed: Boolean) {
         val ids = pendingDeleteIds
+        val isTrash = pendingIsTrashOperation
         pendingDeleteIds = emptyList()
         _deleteRequest.value = null
-        if (!confirmed || ids.isEmpty()) return
+
+        if (!confirmed || ids.isEmpty()) {
+            return
+        }
 
         viewModelScope.launch {
             _isSyncing.value = true
             try {
                 withContext(Dispatchers.IO) {
                     repository.deleteMediaFromDb(ids)
+                }
+
+                _analysisResults.update { currentList ->
+                    currentList.filter { it.photo.id !in ids }
+                }
+                _selectedIds.value = _selectedIds.value - ids.toSet()
+                if (_selectedIds.value.isEmpty()) {
+                    toggleSelectionMode(false)
+                }
+
+                _syncStatus.value = if (isTrash) "Moved to system trash" else "Permanently deleted"
+
+                withContext(Dispatchers.IO) {
                     delay(300)
                     mediaIndexer.indexMedia()
                 }
-                _selectedIds.value = emptySet()
-                toggleSelectionMode(false)
             } finally {
                 _isSyncing.value = false
             }

@@ -1,6 +1,5 @@
 package com.memorycurator.app.data.media
 
-import android.net.Uri
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -28,7 +27,7 @@ class DeletionAndTrashLogicTest {
 
     @Test
     fun testCancellation_doesNotFilterResultsOrUpdateDb() {
-        var isConfirmed = false
+        val isConfirmed = false
         val activeIds = mutableListOf(1L, 2L, 3L)
         val pendingDeleteIds = listOf(2L)
 
@@ -43,7 +42,7 @@ class DeletionAndTrashLogicTest {
 
     @Test
     fun testSuccessfulDeletion_filtersResultsInstantly() {
-        var isConfirmed = true
+        val isConfirmed = true
         val activeIds = mutableListOf(1L, 2L, 3L)
         val pendingDeleteIds = listOf(2L)
 
