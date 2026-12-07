@@ -14,8 +14,8 @@ public struct AdaptiveGalleryView: View {
     @State private var showError = false
     @State private var errorMessage = ""
 
-    public init(library: PhotoLibraryAccess = PhotoLibraryAccess()) {
-        _library = StateObject(wrappedValue: library)
+    public init(library: PhotoLibraryAccess? = nil) {
+        _library = StateObject(wrappedValue: library ?? PhotoLibraryAccess())
     }
 
     public var body: some View {
@@ -123,6 +123,11 @@ public struct AdaptiveGalleryView: View {
 
     private func analyzePhotos() async {
         guard !isAnalyzing else { return }
+        if let reason = FootageDeviceCapability.analysisBlockReason {
+            errorMessage = reason
+            showError = true
+            return
+        }
         isAnalyzing = true
         progress = 0
         progressTotal = library.assets.count
