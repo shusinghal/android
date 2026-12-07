@@ -1,24 +1,42 @@
 # Footage for iOS
 
-Native Swift/SwiftUI implementation foundation for Footage. Android source is unchanged.
+Native SwiftUI implementation for the current Android development baseline. All iOS work is isolated under `ios/`; Android source and assets are not modified.
 
-## Structure
-- `Sources/FootageCore`: platform-independent clustering, quality-threshold selection, and review state.
-- `Sources/FootageiOS`: SwiftUI gallery and Photos framework access.
-- `Tests/FootageCoreTests`: automated core tests.
-- `TEST_PLAN.md`: device, UI, privacy, performance, and regression test matrix.
+## Implemented
+- Native Photos access with full/limited/denied authorization states.
+- Adaptive SwiftUI gallery and Keepers / Review / Rejected results views.
+- Reversible app-level reject/restore state stored locally; no automatic deletion of originals.
+- Two-pass curation: score/extract image features first, then similarity clustering, then Best Take selection.
+- Complete-link clustering guard ported from Android. A proposed merge is accepted only when every cross-cluster pair meets the configured affinity threshold (0.48).
+- Best Take requires a score strictly greater than 70/100 and an eligible rejection state.
+- Highest score first within each cluster; non-best alternatives remain available in Review.
+- NIMA aesthetic, MobileNetV3 visual embedding, and MobileFaceNet identity inference using the same TFLite model assets already present in Android.
+- Vision face rectangles and scene classifications replace Android ML Kit calls where a direct iOS equivalent is not available.
+- Core unit tests and a comprehensive device/regression test plan.
 
-## Rules implemented
-- Similarity grouping happens before quality ranking.
-- Photos in each cluster are sorted by quality score, highest first.
-- Only the top photo from a cluster can be a Best Take.
-- Best Take requires a score strictly greater than 70.
-- Cluster alternatives remain available in Review.
-- Rejection is an app-level reversible decision. It does not delete the original.
-- Permanent deletion is a separate explicit Photos operation.
+## Build setup
+Requires macOS, Xcode 15+, and XcodeGen.
 
-## Build
-Open this package in Xcode on macOS, or add it to an iOS app project. The package targets iOS 17+. Run the `FootageCoreTests` test target in Xcode.
+From the repository root:
+```sh
+cd ios
+xcodegen generate
+open Footage.xcodeproj
+```
+Xcode resolves the local Footage Swift package and LiteRT-Swift dependency. The app target bundles the existing Android model files directly from `app/src/main/assets/models`; the model binaries are not duplicated.
 
-## Important model gap
-No validated iOS-compatible aesthetic quality model is bundled. `PhotoQualityScoring` is an explicit integration seam; `UnavailableQualityScorer` fails closed instead of generating misleading scores. The Android model/runtime must be identified, licensed, converted if necessary, and validated on an iPhone dataset before Best Take scoring can be enabled.
+Run the platform-independent tests:
+```sh
+swift test --package-path ios
+```
+
+## Porting differences and remaining work
+- Vision does not expose ML Kit's eye-open and smile probabilities. The current scorer uses the Android missing-probability fallback for detected faces (0.7) and does not invent eye-closed or expression detections.
+- Android object detection and Gemini Nano descriptions are not yet ported. Vision scene labels and face rectangles are used; non-face object bounds and generated descriptions remain to be implemented.
+- Timeline, album browsing, maps, profile, video workflows, favorites, and EXIF metadata operations are not yet ported. The current app shell is the photo gallery plus curation results.
+- TFLite inference currently uses the LiteRT Swift `TensorFlowLite` interpreter product on CPU. Metal/Core ML acceleration and memory/performance tuning require physical-device profiling.
+- Model tensor dimensions and preprocessing are checked at initialization, but model parity and score correlation still require a labeled Android/iPhone comparison set.
+- iOS cannot physically validate a foldable iPhone because Apple has not released one. Layouts use adaptive SwiftUI grids, Dynamic Type, and available width rather than device-model assumptions; future foldable-style narrow and wide windows are included in the test plan.
+
+## Privacy
+Photo access is read-only during analysis. Photo bytes, thumbnails, embeddings, and metadata are processed locally. Reject/restore changes only Footage's local review state. Permanent deletion is a separate Photos operation and is never triggered by analysis.
