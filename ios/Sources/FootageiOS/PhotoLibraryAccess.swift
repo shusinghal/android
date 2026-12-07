@@ -129,7 +129,7 @@ public final class PhotoLibraryAccess: ObservableObject {
     }
 
     /// Destructive deletion is explicit and delegated to Photos' authorization flow.
-    public func permanentlyDelete(_ asset: PHAsset) async throws {
+    public func deleteFromPhotos(_ asset: PHAsset) async throws {
         try await PHPhotoLibrary.shared().performChanges {
             PHAssetChangeRequest.deleteAssets([asset] as NSArray)
         }
