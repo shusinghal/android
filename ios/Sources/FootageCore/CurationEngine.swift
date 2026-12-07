@@ -3,6 +3,7 @@ import Foundation
 public enum CurationError: Error, Equatable {
     case duplicatePhotoIdentifier(String)
     case invalidSimilarity(String, String)
+    case missingFeatures(String)
 }
 
 public struct CurationEngine: Sendable {
@@ -10,6 +11,22 @@ public struct CurationEngine: Sendable {
 
     public init(configuration: CurationConfiguration = .init()) {
         self.configuration = configuration
+    }
+
+    public func curate(
+        _ photos: [PhotoCandidate],
+        features: [String: PhotoFeatures],
+        deepAnalysis: Bool
+    ) async throws -> CurationResult {
+        for photo in photos where features[photo.id] == nil {
+            throw CurationError.missingFeatures(photo.id)
+        }
+        return try await curate(photos) { firstID, secondID in
+            guard let first = features[firstID], let second = features[secondID] else {
+                throw CurationError.missingFeatures(firstID)
+            }
+            return DisentangledAffinity.score(first, second, deepAnalysis: deepAnalysis)
+        }
     }
 
     /// Mirrors Android's complete-link guard: a cluster merge is accepted only
