@@ -115,7 +115,9 @@ Release blockers: data loss, incorrect Best Take selection, duplicate/missing as
 10. Group-level Best Takes from a day, album, or map bucket analyzes only that group's photos.
 
 ## I. Destructive and recovery actions
-1. Reject is reversible and does not delete the Photos asset.
+1. Toggle a Photos favorite on and off; confirm the change appears in the system Photos library.
+2. Favorite updates fail visibly when Photos write access is unavailable.
+3. Reject is reversible and does not delete the Photos asset.
 2. Restore returns the item to the correct results view.
 3. Rejecting a keeper promotes the next eligible photo above 70 in that cluster.
 4. Permanent deletion requires a separate explicit user action and confirmation.
@@ -189,6 +191,6 @@ Run on the smallest supported iPhone, standard iPhone, Plus/Max-size iPhone, com
 - Generic ML Kit object detection is approximated with Vision objectness-based saliency regions, which are not semantically equivalent.
 - Gemini Nano descriptions are not ported; Vision classification labels provide a local fallback.
 - Map location buckets do not yet have reverse-geocoded place names or search.
-- Video workflows, favorites, EXIF score writing, and full onboarding are not yet implemented.
+- Video workflows, EXIF score writing, and full onboarding are not yet implemented. Curation metadata is stored in the app's Application Support directory, not embedded into original EXIF.
 - TFLite inference currently uses the LiteRT Swift interpreter on CPU. Metal/Core ML acceleration and physical-device performance tuning remain.
 - Physical foldable-iPhone validation is impossible until Apple releases such hardware.
