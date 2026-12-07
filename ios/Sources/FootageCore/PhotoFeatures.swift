@@ -38,7 +38,7 @@ public enum DisentangledAffinity {
             ? 0
             : Double(firstLabels.intersection(secondLabels).count) / Double(unionCount)
 
-        let sceneSimilarity = max(backgroundSimilarity, fullSimilarity, fullSimilarity * 0.5 + labelSimilarity * 0.5)
+        let sceneSimilarity = max(backgroundSimilarity, max(fullSimilarity, fullSimilarity * 0.5 + labelSimilarity * 0.5))
         var identitySimilarity = 0.0
         if deepAnalysis, !first.faceEmbeddings.isEmpty, !second.faceEmbeddings.isEmpty {
             for firstFace in first.faceEmbeddings {
