@@ -8,9 +8,18 @@ let package = Package(
         .library(name: "FootageCore", targets: ["FootageCore"]),
         .library(name: "FootageiOS", targets: ["FootageiOS"])
     ],
+    dependencies: [
+        .package(url: "https://github.com/google-ai-edge/LiteRT-Swift", from: "2.4.1")
+    ],
     targets: [
         .target(name: "FootageCore"),
-        .target(name: "FootageiOS", dependencies: ["FootageCore"]),
+        .target(
+            name: "FootageiOS",
+            dependencies: [
+                "FootageCore",
+                .product(name: "TensorFlowLite", package: "LiteRT-Swift")
+            ]
+        ),
         .testTarget(name: "FootageCoreTests", dependencies: ["FootageCore"])
     ]
 )
