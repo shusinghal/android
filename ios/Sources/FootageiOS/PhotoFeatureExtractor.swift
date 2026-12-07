@@ -127,7 +127,7 @@ public final class PhotoFeatureExtractor: @unchecked Sendable {
         var count: Float = 0
         for y in stride(from: 0, to: height, by: 10) {
             for x in stride(from: 0, to: width, by: 10) {
-                if let rect = excluding, rect.contains(CGPoint(x: x, y: y)) { continue }
+                if let rect = excluding, rect.contains(CGPoint(x: CGFloat(x), y: CGFloat(y))) { continue }
                 let offset = (y * width + x) * 4
                 let r = Float(pixels[offset]) / 255
                 let g = Float(pixels[offset + 1]) / 255
