@@ -12,7 +12,7 @@ public enum FootageDeviceCapability {
         guard process.physicalMemory >= minimumPhysicalMemoryBytes else {
             return "This iPhone does not meet Footage's 8 GB RAM requirement for on-device analysis. Photo browsing remains available."
         }
-        guard os_proc_available_memory() >= minimumAvailableMemoryBytes else {
+        guard UInt64(os_proc_available_memory()) >= minimumAvailableMemoryBytes else {
             return "There is not enough memory available to analyze this library right now. Close other apps and try again."
         }
         guard process.thermalState != .serious && process.thermalState != .critical else {
