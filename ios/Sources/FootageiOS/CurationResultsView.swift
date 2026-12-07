@@ -160,6 +160,29 @@ private struct PhotoReviewTile: View {
     let onDelete: () -> Void
     let allowDelete: Bool
     @State private var thumbnail: UIImage?
+    @State private var isFavorite: Bool
+    @State private var favoriteError: String?
+
+    init(
+        candidate: PhotoCandidate,
+        asset: PHAsset,
+        library: PhotoLibraryAccess,
+        isRejected: Bool,
+        onReject: @escaping () -> Void,
+        onRestore: @escaping () -> Void,
+        onDelete: @escaping () -> Void,
+        allowDelete: Bool
+    ) {
+        self.candidate = candidate
+        self.asset = asset
+        self.library = library
+        self.isRejected = isRejected
+        self.onReject = onReject
+        self.onRestore = onRestore
+        self.onDelete = onDelete
+        self.allowDelete = allowDelete
+        _isFavorite = State(initialValue: asset.isFavorite)
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -177,6 +200,21 @@ private struct PhotoReviewTile: View {
             .clipShape(RoundedRectangle(cornerRadius: 10))
 
             HStack {
+                Button {
+                    Task {
+                        do {
+                            try await library.setFavorite(asset, isFavorite: !isFavorite)
+                            isFavorite.toggle()
+                            favoriteError = nil
+                        } catch {
+                            favoriteError = error.localizedDescription
+                        }
+                    }
+                } label: {
+                    Image(systemName: isFavorite ? "heart.fill" : "heart")
+                        .foregroundStyle(isFavorite ? .red : .secondary)
+                }
+                .accessibilityLabel(isFavorite ? "Remove from Favorites" : "Add to Favorites")
                 Text("\(Int(candidate.qualityScore.rounded())) / 100")
                     .font(.caption.weight(.semibold))
                 Spacer(minLength: 2)
@@ -192,6 +230,14 @@ private struct PhotoReviewTile: View {
         }
         .task(id: asset.localIdentifier) {
             thumbnail = await library.requestThumbnail(for: asset, targetSize: CGSize(width: 420, height: 420))
+        }
+        .alert("Could not update favorite", isPresented: Binding(
+            get: { favoriteError != nil },
+            set: { if !$0 { favoriteError = nil } }
+        )) {
+            Button("OK", role: .cancel) { favoriteError = nil }
+        } message: {
+            Text(favoriteError ?? "")
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Photo score \(Int(candidate.qualityScore.rounded())) out of 100")
