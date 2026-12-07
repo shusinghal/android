@@ -19,7 +19,7 @@ public struct PhotoQualityAssessment: Sendable {
 /// Vision does not expose ML Kit's eye-open/smile probabilities; when those
 /// signals are unavailable, the Android policy's missing-probability fallback
 /// (0.7 for detected faces) is used rather than inventing expression data.
-public final class PhotoQualityEvaluator {
+public final class PhotoQualityEvaluator: @unchecked Sendable {
     private let models: OnDeviceImageModels
 
     public init(models: OnDeviceImageModels) {
