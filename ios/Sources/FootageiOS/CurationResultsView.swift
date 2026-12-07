@@ -8,6 +8,11 @@ public struct CurationResultsView: View {
     @State private var selectedTab = "Keepers"
     @State private var reviewState = ReviewState()
     @State private var store: ReviewStateStore?
+    @State private var deletedIDs = Set<String>()
+    @State private var pendingDelete: PhotoCandidate?
+    @State private var showDeleteConfirmation = false
+    @State private var showDeleteError = false
+    @State private var deleteErrorMessage = ""
 
     public init(session: PhotoCurationSession, library: PhotoLibraryAccess) {
         self.session = session
@@ -32,7 +37,7 @@ public struct CurationResultsView: View {
                     case "Review":
                         reviewClusters
                     default:
-                        photoGrid(rejectedPhotos)
+                        photoGrid(rejectedPhotos, allowDelete: true)
                     }
                 }
             }
@@ -47,13 +52,24 @@ public struct CurationResultsView: View {
                     store = nil
                 }
             }
+            .confirmationDialog("Delete this photo from Photos?", isPresented: $showDeleteConfirmation, titleVisibility: .visible) {
+                Button("Delete from Photos", role: .destructive) {
+                    Task { await deletePendingPhoto() }
+                }
+                Button("Cancel", role: .cancel) {}
+            }
+            .alert("Could not delete photo", isPresented: $showDeleteError) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text(deleteErrorMessage)
+            }
         }
     }
 
     private var visibleKeepers: [PhotoCandidate] {
         session.result.clusters.compactMap { cluster in
             cluster.photos.first {
-                $0.isKeeperEligible && $0.qualityScore > 70 && !reviewState.rejectedIDs.contains($0.id)
+                $0.isKeeperEligible && $0.qualityScore > 70 && !reviewState.rejectedIDs.contains($0.id) && !deletedIDs.contains($0.id)
             }
         }.sorted {
             if $0.qualityScore != $1.qualityScore { return $0.qualityScore > $1.qualityScore }
@@ -62,19 +78,19 @@ public struct CurationResultsView: View {
     }
 
     private var rejectedPhotos: [PhotoCandidate] {
-        session.result.clusters.flatMap(\.photos).filter { reviewState.rejectedIDs.contains($0.id) }
+        session.result.clusters.flatMap(\.photos).filter { reviewState.rejectedIDs.contains($0.id) && !deletedIDs.contains($0.id) }
     }
 
     private var visibleReviewCount: Int {
         session.result.review.reduce(0) { total, cluster in
-            total + cluster.photos.filter { !reviewState.rejectedIDs.contains($0.id) }.count
+            total + cluster.photos.filter { !reviewState.rejectedIDs.contains($0.id) && !deletedIDs.contains($0.id) }.count
         }
     }
 
     private var reviewClusters: some View {
         VStack(alignment: .leading, spacing: 18) {
             ForEach(session.result.review) { cluster in
-                let visible = cluster.photos.filter { !reviewState.rejectedIDs.contains($0.id) }
+                let visible = cluster.photos.filter { !reviewState.rejectedIDs.contains($0.id) && !deletedIDs.contains($0.id) }
                 if !visible.isEmpty {
                     VStack(alignment: .leading, spacing: 8) {
                         Text("Similar photos · \(visible.count)")
@@ -87,7 +103,7 @@ public struct CurationResultsView: View {
         }
     }
 
-    private func photoGrid(_ photos: [PhotoCandidate]) -> some View {
+    private func photoGrid(_ photos: [PhotoCandidate], allowDelete: Bool = false) -> some View {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 124), spacing: 8)], spacing: 8) {
             ForEach(photos) { photo in
                 if let asset = session.assetsByID[photo.id] {
@@ -97,7 +113,12 @@ public struct CurationResultsView: View {
                         library: library,
                         isRejected: reviewState.rejectedIDs.contains(photo.id),
                         onReject: { setDecision(.reject, for: photo.id) },
-                        onRestore: { setDecision(.keep, for: photo.id) }
+                        onRestore: { setDecision(.keep, for: photo.id) },
+                        onDelete: {
+                            pendingDelete = photo
+                            showDeleteConfirmation = true
+                        },
+                        allowDelete: allowDelete
                     )
                 }
             }
@@ -111,6 +132,21 @@ public struct CurationResultsView: View {
         let snapshot = reviewState
         Task { try? await store.save(snapshot) }
     }
+
+    private func deletePendingPhoto() async {
+        guard let candidate = pendingDelete,
+              let asset = session.assetsByID[candidate.id] else { return }
+        do {
+            try await library.permanentlyDelete(asset)
+            deletedIDs.insert(candidate.id)
+            reviewState.restore(candidate.id)
+            if let store { try await store.save(reviewState) }
+        } catch {
+            deleteErrorMessage = error.localizedDescription
+            showDeleteError = true
+        }
+        pendingDelete = nil
+    }
 }
 
 @MainActor
@@ -121,6 +157,8 @@ private struct PhotoReviewTile: View {
     let isRejected: Bool
     let onReject: () -> Void
     let onRestore: () -> Void
+    let onDelete: () -> Void
+    let allowDelete: Bool
     @State private var thumbnail: UIImage?
 
     var body: some View {
@@ -144,6 +182,9 @@ private struct PhotoReviewTile: View {
                 Spacer(minLength: 2)
                 if isRejected {
                     Button("Restore", action: onRestore).font(.caption)
+                    if allowDelete {
+                        Button("Delete", role: .destructive, action: onDelete).font(.caption)
+                    }
                 } else {
                     Button("Reject", action: onReject).font(.caption)
                 }
