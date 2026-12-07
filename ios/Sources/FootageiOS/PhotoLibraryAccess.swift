@@ -128,6 +128,13 @@ public final class PhotoLibraryAccess: ObservableObject {
         }
     }
 
+    public func setFavorite(_ asset: PHAsset, isFavorite: Bool) async throws {
+        try await PHPhotoLibrary.shared().performChanges {
+            PHAssetChangeRequest(for: asset).isFavorite = isFavorite
+        }
+        fetchAssets()
+    }
+
     /// Destructive deletion is explicit and delegated to Photos' authorization flow.
     public func deleteFromPhotos(_ asset: PHAsset) async throws {
         try await PHPhotoLibrary.shared().performChanges {
