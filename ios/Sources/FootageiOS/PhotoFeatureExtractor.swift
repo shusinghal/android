@@ -149,7 +149,7 @@ public final class PhotoFeatureExtractor: @unchecked Sendable {
                 counts[name, default: 0] += 1
             }
         }
-        return Set(counts.sorted { $0.value > $1.value }.prefix(2).map { "COLOR_\\($0.key)" })
+        return Set(counts.sorted { $0.value > $1.value }.prefix(2).map { "COLOR_\($0.key)" })
     }
 
     /// 32-bin HSV histogram: 16 hue bins, 8 saturation bins, 8 value bins.
