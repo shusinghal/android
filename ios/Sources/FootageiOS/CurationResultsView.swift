@@ -1,6 +1,5 @@
 import SwiftUI
 import Photos
-import FootageCore
 
 @MainActor
 public struct CurationResultsView: View {
