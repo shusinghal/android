@@ -137,7 +137,7 @@ public struct CurationResultsView: View {
         guard let candidate = pendingDelete,
               let asset = session.assetsByID[candidate.id] else { return }
         do {
-            try await library.permanentlyDelete(asset)
+            try await library.deleteFromPhotos(asset)
             deletedIDs.insert(candidate.id)
             reviewState.restore(candidate.id)
             if let store { try await store.save(reviewState) }
