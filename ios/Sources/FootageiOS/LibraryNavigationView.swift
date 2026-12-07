@@ -6,6 +6,7 @@ import CoreLocation
 @MainActor
 public struct FootageRootView: View {
     @StateObject private var library: PhotoLibraryAccess
+    @Environment(\.scenePhase) private var scenePhase
 
     public init() {
         _library = StateObject(wrappedValue: PhotoLibraryAccess())
@@ -23,6 +24,9 @@ public struct FootageRootView: View {
                 .tabItem { Label("Photos", systemImage: "photo.on.rectangle") }
             ProfileSettingsView(library: library)
                 .tabItem { Label("Profile", systemImage: "person.crop.circle") }
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { library.refreshAuthorization() }
         }
     }
 }
@@ -265,6 +269,13 @@ private struct PhotoAssetGridView: View {
     let title: String
     let assets: [PHAsset]
     let library: PhotoLibraryAccess
+    @AppStorage("footage.deepAnalysis") private var deepAnalysis = false
+    @State private var isAnalyzing = false
+    @State private var progress = 0
+    @State private var session: PhotoCurationSession?
+    @State private var showResults = false
+    @State private var showError = false
+    @State private var errorMessage = ""
 
     var body: some View {
         ScrollView {
@@ -279,6 +290,54 @@ private struct PhotoAssetGridView: View {
         }
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button {
+                    Task { await analyzeGroup() }
+                } label: {
+                    if isAnalyzing { ProgressView() }
+                    else { Label("Best Takes", systemImage: "sparkles") }
+                }
+                .disabled(isAnalyzing || assets.isEmpty)
+            }
+        }
+        .overlay(alignment: .bottom) {
+            if isAnalyzing {
+                ProgressView("Analyzing \(progress) of \(assets.count)")
+                    .padding()
+                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
+                    .padding()
+            }
+        }
+        .sheet(isPresented: $showResults) {
+            if let session {
+                CurationResultsView(session: session, library: library)
+            }
+        }
+        .alert("Analysis failed", isPresented: $showError) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(errorMessage)
+        }
+    }
+
+    private func analyzeGroup() async {
+        guard !isAnalyzing else { return }
+        isAnalyzing = true
+        progress = 0
+        defer { isAnalyzing = false }
+        do {
+            session = try await PhotoCurationService().analyze(
+                assets: assets,
+                library: library,
+                deepAnalysis: deepAnalysis,
+                onProgress: { completed, _ in progress = completed }
+            )
+            showResults = true
+        } catch {
+            errorMessage = error.localizedDescription
+            showError = true
+        }
     }
 }
 
