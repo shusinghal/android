@@ -4,17 +4,20 @@ options:
     iOS: "17.0"
   createIntermediateGroups: true
 packages:
-  FootagePackage:
-    path: .
+  LiteRT-Swift:
+    url: https://github.com/google-ai-edge/LiteRT-Swift
+    from: 2.4.1
 targets:
   Footage:
     type: application
     platform: iOS
     sources:
       - path: App
+      - path: Sources/FootageCore
+      - path: Sources/FootageiOS
     dependencies:
-      - package: FootagePackage
-        product: FootageiOS
+      - package: LiteRT-Swift
+        product: TensorFlowLite
     resources:
       - path: ../app/src/main/assets/models/nima_aesthetic.tflite
       - path: ../app/src/main/assets/models/mobilenet_v3_feature_vector.tflite
