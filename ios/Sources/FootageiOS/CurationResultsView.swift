@@ -52,7 +52,14 @@ public struct CurationResultsView: View {
     }
 
     private var visibleKeepers: [PhotoCandidate] {
-        session.result.keepers.filter { !reviewState.rejectedIDs.contains($0.id) }
+        session.result.clusters.compactMap { cluster in
+            cluster.photos.first {
+                $0.isKeeperEligible && $0.qualityScore > 70 && !reviewState.rejectedIDs.contains($0.id)
+            }
+        }.sorted {
+            if $0.qualityScore != $1.qualityScore { return $0.qualityScore > $1.qualityScore }
+            return $0.id < $1.id
+        }
     }
 
     private var rejectedPhotos: [PhotoCandidate] {
