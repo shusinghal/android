@@ -1,7 +1,7 @@
 # Footage iOS — Test Plan
 
 ## Scope and release gates
-Tests cover curation logic, feature affinity, model tensor contracts, Photos permissions, library changes, UI adaptability, accessibility, lifecycle, privacy, and performance. Core tests are automated in `FootageCoreTests`. Photos/model/UI tests require Xcode, simulator/device access, and a seeded photo library. A documented case is not considered passed until executed.
+Tests cover curation logic, feature affinity, model tensor contracts, Photos permissions, library changes, timeline/album/map navigation, UI adaptability, accessibility, lifecycle, privacy, and performance. Core tests are automated in `FootageCoreTests`. Photos/model/UI tests require Xcode, simulator/device access, and a seeded photo library. A documented case is not considered passed until executed.
 
 Release blockers: data loss, incorrect Best Take selection, duplicate/missing assets, crashes, permission bypass, photo-data network transmission, UI clipping, or inability to restore an app-level rejection.
 
@@ -19,7 +19,7 @@ Release blockers: data loss, incorrect Best Take selection, duplicate/missing as
 11. Affinity exactly at 0.48 is accepted.
 12. Affinity below 0.48 does not join clusters.
 13. Complete-link prevents A-B-C weak chains from merging A and C when their direct affinity is below threshold.
-14. Cluster membership is independent of input order for the tested pairwise matrix.
+14. Cluster membership is deterministic for equal timestamps and different input ordering.
 15. Duplicate asset identifiers fail fast.
 16. NaN, infinity, and out-of-range quality values are safely normalized.
 17. NaN, infinity, and out-of-range affinity values fail instead of silently altering results.
@@ -67,7 +67,7 @@ Release blockers: data loss, incorrect Best Take selection, duplicate/missing as
 1. Fetch image assets sorted newest first.
 2. Videos are excluded from the image-only flow.
 3. Live Photos, RAW, HEIC, JPEG, PNG, and edited assets render.
-4. iCloud-only assets that are not locally available are skipped with an explicit unavailable state; analysis must not silently download them.
+4. iCloud-only assets that are not locally available are skipped; analysis must not silently download them.
 5. Corrupt/unreadable assets do not crash a batch.
 6. Asset deleted externally while visible is handled gracefully.
 7. Asset edited externally while visible refreshes its thumbnail.
@@ -99,21 +99,34 @@ Release blockers: data loss, incorrect Best Take selection, duplicate/missing as
 6. Same person in a different scene remains a separate moment under the Android rule.
 7. One score >70 in a cluster yields one Best Take.
 8. All scores <=70 yields no Best Take.
-9. Rejected highest-scoring photo does not block the next eligible candidate.
+9. Rejected highest-scoring photo promotes the next eligible candidate only when its score is >70.
 10. Every source photo appears in exactly one cluster.
 
-## H. Destructive and recovery actions
+## H. Timeline, albums, maps, and profile
+1. Timeline groups assets by local calendar day and sorts newest first.
+2. Day detail opens the correct assets.
+3. User albums and supported smart albums display correct image counts.
+4. Album detail contains only image assets.
+5. Map groups geotagged photos into coordinate buckets.
+6. Photos without location metadata do not appear as map markers.
+7. Tapping a map marker opens the corresponding photo group.
+8. No network geocoding or GPS upload occurs.
+9. Deep analysis preference persists after app restart.
+10. Group-level Best Takes from a day, album, or map bucket analyzes only that group's photos.
+
+## I. Destructive and recovery actions
 1. Reject is reversible and does not delete the Photos asset.
 2. Restore returns the item to the correct results view.
-3. Permanent deletion requires a separate explicit user action and confirmation.
-4. Photos authorization errors are surfaced.
-5. Deletion cancellation leaves asset and app state unchanged.
-6. External deletion is reconciled on next refresh.
-7. Failed deletion never removes the item from local state.
-8. No batch action silently deletes originals.
-9. Undo is offered only where the underlying operation is actually reversible.
+3. Rejecting a keeper promotes the next eligible photo above 70 in that cluster.
+4. Permanent deletion requires a separate explicit user action and confirmation.
+5. Photos authorization errors are surfaced.
+6. Deletion cancellation leaves asset and app state unchanged.
+7. External deletion is reconciled on next refresh.
+8. Failed deletion never removes the item from local state.
+9. No batch action silently deletes originals.
+10. Undo is offered only where the underlying operation is actually reversible.
 
-## I. UI and adaptive layout
+## J. UI and adaptive layout
 Run on the smallest supported iPhone, standard iPhone, Plus/Max-size iPhone, compact-width iPhone, and iPad as an additional width stress test.
 1. Portrait and landscape.
 2. Narrow, standard, and large window widths.
@@ -132,7 +145,7 @@ Run on the smallest supported iPhone, standard iPhone, Plus/Max-size iPhone, com
 15. Empty, loading, permission-denied, partial-access, and error states.
 16. Foldable-style future displays: test narrow cover-like and wide inner-window sizes using resizable previews/simulator configurations. Apple has no released foldable iPhone for physical validation.
 
-## J. Performance, memory, and reliability
+## K. Performance, memory, and reliability
 1. Cold launch and warm launch.
 2. Scroll 10,000 thumbnails without sustained memory growth.
 3. Rapid scroll does not display stale thumbnails in reused cells.
@@ -144,15 +157,15 @@ Run on the smallest supported iPhone, standard iPhone, Plus/Max-size iPhone, com
 9. Bounded concurrent image requests and inference.
 10. Measure p50/p95 processing time and peak memory on oldest supported and current devices.
 
-## K. Privacy and security
-1. No photo bytes, thumbnails, embeddings, or metadata leave the device.
+## L. Privacy and security
+1. No photo bytes, thumbnails, embeddings, GPS coordinates, or metadata leave the device.
 2. No analytics or crash payload includes photo content or local identifiers.
 3. No unnecessary network request is made during analysis.
 4. App logs do not contain filenames, location metadata, or asset identifiers.
 5. Review-state storage is scoped to the app and handles corruption.
 6. App privacy disclosures match actual SDK/network behavior.
 
-## L. Regression and release
+## M. Regression and release
 1. Keepers count matches keeper IDs after manual rejection.
 2. Review clusters show all non-best alternatives.
 3. A photo appears in exactly one cluster.
@@ -167,6 +180,7 @@ Run on the smallest supported iPhone, standard iPhone, Plus/Max-size iPhone, com
 ## Known porting gaps
 - Vision does not expose ML Kit eye-open and smile probabilities. The current scorer uses the Android missing-probability fallback for detected faces; it does not infer closed eyes or facial expressions.
 - Android object detection and Gemini Nano descriptions are not ported. Vision face rectangles and scene classifications are used instead.
-- Timeline, albums, maps, profile, video workflows, favorites, and EXIF metadata operations are not yet implemented in iOS.
+- Map location buckets do not yet have reverse-geocoded place names or search.
+- Video workflows, favorites, EXIF score writing, and full onboarding are not yet implemented.
 - TFLite inference currently uses the LiteRT Swift interpreter on CPU. Metal/Core ML acceleration and physical-device performance tuning remain.
 - Physical foldable-iPhone validation is impossible until Apple releases such hardware.
