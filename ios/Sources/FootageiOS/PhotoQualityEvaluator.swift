@@ -28,12 +28,18 @@ public final class PhotoQualityEvaluator: @unchecked Sendable {
     public func evaluate(_ image: CGImage, deepAnalysis: Bool) throws -> PhotoQualityAssessment {
         let image = try resized(image, maxWidth: 1920, maxHeight: 1080)
         let facesRequest = VNDetectFaceRectanglesRequest()
-        try VNImageRequestHandler(cgImage: image).perform([facesRequest])
+        let saliencyRequest = VNGenerateObjectnessBasedSaliencyImageRequest()
+        try VNImageRequestHandler(cgImage: image).perform([facesRequest, saliencyRequest])
         let faces = (facesRequest.results ?? [])
             .filter { $0.boundingBox.width * $0.boundingBox.height > 0.015 }
             .sorted { $0.boundingBox.width > $1.boundingBox.width }
             .prefix(4)
-        let subjectBounds = unionBounds(faces.map(\.boundingBox), width: image.width, height: image.height)
+        let salientBoxes = (saliencyRequest.results?.first?.salientObjects ?? [])
+            .sorted { $0.boundingBox.width > $1.boundingBox.width }
+            .prefix(3)
+            .map(\.boundingBox)
+        let subjectBoxes = faces.isEmpty ? Array(salientBoxes) : faces.map(\.boundingBox)
+        let subjectBounds = unionBounds(subjectBoxes, width: image.width, height: image.height)
         let pixels = try raster(image)
 
         let technical = technicalMetrics(pixels, width: image.width, height: image.height, subjectBounds: subjectBounds)
