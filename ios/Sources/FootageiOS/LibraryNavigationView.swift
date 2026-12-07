@@ -154,13 +154,13 @@ private struct MapLibraryView: View {
             let key = String(format: "%.2f,%.2f", latitude, longitude)
             return (key, CLLocationCoordinate2D(latitude: latitude, longitude: longitude), asset)
         }
-        let grouped = Dictionary(grouping: located, by: \.0)
+        let grouped = Dictionary(grouping: located, by: { $0.0 })
         return grouped.map { key, values in
             MapLocationGroup(
                 id: key,
                 title: "\(values.count) photos",
                 coordinate: values[0].1,
-                photos: values.map(\.2)
+                photos: values.map { $0.2 }
             )
         }.sorted { $0.photos.count > $1.photos.count }
     }
