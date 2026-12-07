@@ -68,7 +68,7 @@ public final class PhotoFeatureExtractor {
         context.interpolationQuality = .high
         context.translateBy(x: 0, y: CGFloat(height))
         context.scaleBy(x: 1, y: -1)
-        context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+        context.draw(image, in: CGRect(x: 0, y: 0, width: CGFloat(width), height: CGFloat(height)))
         guard let output = context.makeImage() else { throw PhotoFeatureExtractionError.imageResizingFailed }
         return output
     }
@@ -85,7 +85,7 @@ public final class PhotoFeatureExtractor {
             ) else { return false }
             context.translateBy(x: 0, y: CGFloat(height))
             context.scaleBy(x: 1, y: -1)
-            context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+            context.draw(image, in: CGRect(x: 0, y: 0, width: CGFloat(width), height: CGFloat(height)))
             return true
         }
         guard success else { throw PhotoFeatureExtractionError.pixelBufferFailed }
@@ -99,7 +99,7 @@ public final class PhotoFeatureExtractor {
         let right = max(0, min(width, Int(union.maxX * CGFloat(width))))
         let top = max(0, min(height, Int((1 - union.maxY) * CGFloat(height))))
         let bottom = max(0, min(height, Int((1 - union.minY) * CGFloat(height))))
-        return CGRect(x: left, y: top, width: max(0, right - left), height: max(0, bottom - top))
+        return CGRect(x: CGFloat(left), y: CGFloat(top), width: CGFloat(max(0, right - left)), height: CGFloat(max(0, bottom - top)))
     }
 
     private func faceCrop(_ image: CGImage, normalizedBounds: CGRect) -> CGImage? {
