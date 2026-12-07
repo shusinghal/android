@@ -1,7 +1,6 @@
 import Foundation
 import Photos
 import UIKit
-import FootageCore
 
 @MainActor
 public struct PhotoCurationSession {
