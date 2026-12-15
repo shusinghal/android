@@ -38,6 +38,8 @@ data class ContextAssessment(
             scene.takeIf { it.isNotBlank() }?.let { "Scene: $it" },
             primarySubject.takeIf { it.isNotBlank() }?.let { "Main subject: $it" },
             activity.takeIf { it.isNotBlank() }?.let { "Activity: $it" },
+            composition.takeIf { it.isNotBlank() && !it.equals("unknown", ignoreCase = true) }?.let { "Composition: ${it.replace('_', ' ')}" },
+            environment.takeIf { it.isNotBlank() && !it.equals("unknown", ignoreCase = true) }?.let { "Environment: $it" },
             moment.takeIf { it.isNotBlank() && !it.equals("unknown", ignoreCase = true) }?.let { "Moment: $it" }
         ).filterNotNull().joinToString(". ").let { if (it.isBlank()) "" else "$it." }
     }
@@ -141,7 +143,7 @@ class GeminiNanoEngine(private val context: Context) {
                 confidence = json.optDouble("confidence", 0.0).toFloat().coerceIn(0f, 1f),
                 subjectCategory = json.optString("subject_category", "unknown").lowercase(),
                 subjectType = json.optString("subject_type", ""),
-                subjectConfidence = json.optDouble("subject_confidence", 0.0).toFloat().coerceIn(0f, 1f),
+                subjectConfidence = json.optDouble("subject_confidence", json.optDouble("confidence", 0.0)).toFloat().coerceIn(0f, 1f),
                 composition = json.optString("composition", "unknown").lowercase(),
                 framing = json.optString("framing", "unknown").lowercase(),
                 subjectCount = json.optInt("subject_count", 0).coerceAtLeast(0),
