@@ -82,7 +82,8 @@ data class CuratedResult(
     val aiDescription: String = "",
     val breakdown: ScoreBreakdown? = null,
     val clusterId: String? = null,
-    val mainFaceCount: Int = 0
+    val mainFaceCount: Int = 0,
+    val semanticContextJson: String? = null
 )
 
 /**
@@ -251,9 +252,11 @@ class ImageCuratorImpl : ImageCurator {
                             // Best Take is assigned only after similarity clustering.
                             isBestTake = false,
                             rejectionReason = if (eval.score < KEEPER_SCORE_THRESHOLD && eval.reason == RejectionReason.NONE) RejectionReason.LOW_QUALITY else eval.reason,
-                            aiDescription = semanticContext?.summary()?.takeIf { it.isNotBlank() }
+                            aiDescription = semanticContext?.paragraphText()?.takeIf { it.isNotBlank() }
                                 ?: buildDescription(subject, allLabels, isDeepAnalysis, nanoEngine, orientedBitmap),
-                            breakdown = eval.breakdown, mainFaceCount = mainFaces.size
+                            breakdown = eval.breakdown,
+                            mainFaceCount = mainFaces.size,
+                            semanticContextJson = semanticContext?.toJsonString()
                         )
                         onResult(result); result
                     } catch (e: Exception) {
