@@ -28,7 +28,7 @@ class ContextAssessmentTest {
                 intentionalMoment = true,
                 intentionalClosedEyes = true,
                 confidence = 0.74f
-            ).supportsIntentionalExpression
+            ).supportsIntentionalClosedEyes
         )
     }
 
@@ -43,7 +43,7 @@ class ContextAssessmentTest {
                 intentionalMoment = false,
                 intentionalClosedEyes = false,
                 confidence = 0.99f
-            ).supportsIntentionalExpression
+            ).supportsIntentionalClosedEyes
         )
     }
 
@@ -55,6 +55,7 @@ class ContextAssessmentTest {
             activity = "Singing",
             moment = "Live performance",
             intentionalMoment = true,
+            intentionalClosedEyes = false,
             confidence = 0.9f
         )
 
