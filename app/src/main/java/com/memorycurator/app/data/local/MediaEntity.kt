@@ -43,5 +43,8 @@ data class MediaEntity(
     val aiDescription: String? = null,
     val mainFaceCount: Int = 0,
 
-    val isFavorite: Boolean = false
+    val isFavorite: Boolean = false,
+
+    // Structured Gemini Nano semantic assessment; aiDescription stores its readable paragraph.
+    val semanticContextJson: String? = null
 )
