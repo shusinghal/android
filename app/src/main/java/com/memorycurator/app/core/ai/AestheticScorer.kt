@@ -4,7 +4,6 @@ import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.Rect
 import com.google.mlkit.vision.face.Face
-import com.google.mlkit.vision.label.ImageLabel
 import kotlin.math.abs
 import kotlin.math.sqrt
 
@@ -22,21 +21,10 @@ class AestheticScorer {
     fun calculateAestheticScore(
         bitmap: Bitmap,
         faces: List<Face>,
-        labels: List<ImageLabel>,
         subjectBounds: Rect? = null,
         isDeep: Boolean = false,
         nimaEngine: NIMAEngine? = null
     ): AestheticResult {
-        // ... (1. Semantic Intent Check stays the same)
-        val intentLabels = setOf(
-            "Prayer", "Spirituality", "Worship", "Meditation", 
-            "Sleep", "Baby", "Cradle", "Sunset", "Candle", "Concert"
-        )
-        
-        val hasHighIntent = labels.any { label -> 
-            intentLabels.any { intent -> label.text.contains(intent, ignoreCase = true) } 
-        }
-
         // 2. Base Heuristics (Always calculated for safety/intentionality logic)
         val compositionScore = calculateComposition(bitmap, faces, subjectBounds)
         val colorScore = calculateColorHarmony(bitmap)
@@ -57,15 +45,7 @@ class AestheticScorer {
             heuristicScore
         }
 
-        // "Intentionality" Logic: 
-        // If a photo is beautifully composed and has high semantic intent, 
-        // we assume closed eyes are intentional.
-        val isIntentionalClosedEyes = hasHighIntent && (finalScore > 0.65f)
-
-        return AestheticResult(
-            overallScore = finalScore.coerceIn(0f, 1f),
-            isIntentionalClosedEyes = isIntentionalClosedEyes
-        )
+        return AestheticResult(overallScore = finalScore.coerceIn(0f, 1f))
     }
 
     private fun calculateComposition(
