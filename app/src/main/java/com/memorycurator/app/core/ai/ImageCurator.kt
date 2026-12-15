@@ -12,9 +12,6 @@ import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.face.Face
 import com.google.mlkit.vision.face.FaceDetection
 import com.google.mlkit.vision.face.FaceDetectorOptions
-import com.google.mlkit.vision.label.ImageLabel
-import com.google.mlkit.vision.label.ImageLabeling
-import com.google.mlkit.vision.label.defaults.ImageLabelerOptions
 import com.google.mlkit.vision.objects.DetectedObject
 import com.google.mlkit.vision.objects.ObjectDetection
 import com.google.mlkit.vision.objects.defaults.ObjectDetectorOptions
@@ -105,8 +102,8 @@ internal object SemanticComparisonPolicy {
             firstCategory != secondCategory
         ) return false
 
-        val firstType = normalize(first.subjectType.ifBlank { first.primarySubject })
-        val secondType = normalize(second.subjectType.ifBlank { second.primarySubject })
+        val firstType = preferredSubjectType(first)
+        val secondType = preferredSubjectType(second)
         val firstSpecific = firstType.isNotBlank() && firstType !in genericTypes
         val secondSpecific = secondType.isNotBlank() && secondType !in genericTypes
 
@@ -119,8 +116,8 @@ internal object SemanticComparisonPolicy {
     fun similarity(first: ContextAssessment, second: ContextAssessment): Float {
         if (!areSubjectsCompatible(first, second)) return 0f
 
-        val firstType = normalize(first.subjectType.ifBlank { first.primarySubject })
-        val secondType = normalize(second.subjectType.ifBlank { second.primarySubject })
+        val firstType = preferredSubjectType(first)
+        val secondType = preferredSubjectType(second)
         val subjectSimilarity = when {
             firstType.isBlank() || secondType.isBlank() ||
                 firstType == "unknown" || secondType == "unknown" -> 0.5f
@@ -142,6 +139,17 @@ internal object SemanticComparisonPolicy {
                 activitySimilarity * 0.15f +
                 momentSimilarity * 0.10f
             ).coerceIn(0f, 1f)
+    }
+
+    private fun preferredSubjectType(context: ContextAssessment): String {
+        val modelType = normalize(context.subjectType)
+        val primarySubject = normalize(context.primarySubject)
+        return when {
+            modelType.isNotBlank() && modelType !in genericTypes -> modelType
+            primarySubject.isNotBlank() && primarySubject !in genericTypes -> primarySubject
+            modelType.isNotBlank() -> modelType
+            else -> primarySubject
+        }
     }
 
     private fun fieldSimilarity(first: String, second: String, mismatchScore: Float): Float {
@@ -222,8 +230,6 @@ class ImageCuratorImpl : ImageCurator {
         .setPerformanceMode(FaceDetectorOptions.PERFORMANCE_MODE_ACCURATE)
         .setClassificationMode(FaceDetectorOptions.CLASSIFICATION_MODE_ALL).build()) }
     private val faceDetector by faceDetectorDelegate
-    private val labelerDelegate = lazy { ImageLabeling.getClient(ImageLabelerOptions.DEFAULT_OPTIONS) }
-    private val labeler by labelerDelegate
     private val objectDetectorDelegate = lazy { ObjectDetection.getClient(ObjectDetectorOptions.Builder()
         .setDetectorMode(ObjectDetectorOptions.SINGLE_IMAGE_MODE).enableMultipleObjects().enableClassification().build()) }
     private val objectDetector by objectDetectorDelegate
@@ -235,7 +241,6 @@ class ImageCuratorImpl : ImageCurator {
     private var faceIdentityEngine: FaceIdentityEngine? = null
 
     private data class PhotoMetadata(
-        val labels: Set<String>,
         val dateTaken: Long,
         val visualEmbedding: FloatArray,
         val faceEmbeddings: List<FloatArray>,
@@ -276,7 +281,6 @@ class ImageCuratorImpl : ImageCurator {
                         val image = InputImage.fromBitmap(orientedBitmap, 0)
 
                         val allFaces = faceDetector.process(image).await()
-                        val labels = labeler.process(image).await()
                         val detectedObjects = runCatching { objectDetector.process(image).await() }.getOrDefault(emptyList())
 
                         val mainFaces = allFaces.filter { 
@@ -284,11 +288,11 @@ class ImageCuratorImpl : ImageCurator {
                             area > 0.015f 
                         }.sortedByDescending { it.boundingBox.width() }.take(4)
 
-                        val subject = extractSubjectAnalysis(photo, labels, mainFaces, detectedObjects, imgW.toFloat(), imgH.toFloat())
+                        val subject = extractSubjectAnalysis(mainFaces, detectedObjects, imgW.toFloat(), imgH.toFloat())
 
                         // Stage A/B: establish scene and subject context before technical scoring.
-                        // Gemini Nano is optional and on-device; unsupported devices fall back to
-                        // the ML Kit labels, object detections, and face observations above.
+                        // Gemini Nano is the semantic source; face/object geometry remains available
+                        // for expression and subject-region measurements when Nano is unavailable.
                         val semanticContext = if (isDeepAnalysis) {
                             nanoEngine?.analyzeContext(orientedBitmap)
                         } else null
@@ -300,9 +304,6 @@ class ImageCuratorImpl : ImageCurator {
                             Rect(max(0, it.left), max(0, it.top), min(imgW, it.right), min(imgH, it.bottom)) 
                         }
                         
-                        val colorLabels = extractColorLabels(orientedBitmap, clampedBounds)
-                        val allLabels = (labels.map { it.text } + colorLabels).toSet()
-
                         // Feature Extraction
                         val backgroundSig = computeImageSignature(orientedBitmap, clampedBounds, excludeSubject = true)
                         val fullSig = computeImageSignature(orientedBitmap, clampedBounds, excludeSubject = false)
@@ -314,16 +315,16 @@ class ImageCuratorImpl : ImageCurator {
                         } else emptyList()
 
                         metadataCache[photo.id] = PhotoMetadata(
-                            allLabels, photo.dateTaken, visualEmb, faceEmbs,
+                            photo.dateTaken, visualEmb, faceEmbs,
                             backgroundSig, fullSig, mainFaces.isNotEmpty(), semanticContext
                         )
 
-                        val aestheticResult = aestheticScorer.calculateAestheticScore(orientedBitmap, mainFaces, labels, clampedBounds, isDeepAnalysis, nimaEngine)
+                        val aestheticResult = aestheticScorer.calculateAestheticScore(orientedBitmap, mainFaces, clampedBounds, isDeepAnalysis, nimaEngine)
                         val eval = evaluateSubjectAwareQuality(
                             mainFaces,
                             tech,
                             aestheticResult.overallScore,
-                            aestheticResult.isIntentionalClosedEyes || semanticContext?.supportsIntentionalClosedEyes == true
+                            semanticContext?.supportsIntentionalClosedEyes == true
                         )
 
                         val result = CuratedResult(
@@ -332,7 +333,7 @@ class ImageCuratorImpl : ImageCurator {
                             isBestTake = false,
                             rejectionReason = if (eval.score < KEEPER_SCORE_THRESHOLD && eval.reason == RejectionReason.NONE) RejectionReason.LOW_QUALITY else eval.reason,
                             aiDescription = semanticContext?.paragraphText()?.takeIf { it.isNotBlank() }
-                                ?: buildDescription(subject, allLabels, isDeepAnalysis, nanoEngine, orientedBitmap),
+                                ?: buildDescription(subject, isDeepAnalysis, nanoEngine, orientedBitmap),
                             breakdown = eval.breakdown,
                             mainFaceCount = mainFaces.size,
                             semanticContextJson = semanticContext?.toJsonString()
@@ -444,14 +445,8 @@ class ImageCuratorImpl : ImageCurator {
         val bgSim = calculateHistogramIntersection(m1.backgroundSig, m2.backgroundSig)
         val fullSim = calculateHistogramIntersection(m1.fullSig, m2.fullSig)
 
-        // Label Jaccard similarity across semantic ML Kit scene labels
-        val semantic1 = m1.labels.filterTo(HashSet()) { !it.startsWith("COLOR_") }
-        val semantic2 = m2.labels.filterTo(HashSet()) { !it.startsWith("COLOR_") }
-        val intersection = (semantic1 intersect semantic2).size.toFloat()
-        val union = (semantic1 union semantic2).size.coerceAtLeast(1).toFloat()
-        val labelSim = if (union > 0f) intersection / union else 0f
-
-        val sceneSim = maxOf(bgSim, fullSim, (fullSim * 0.5f + labelSim * 0.5f))
+        // Scene similarity is derived from pixel signatures, not generic image labels.
+        val sceneSim = maxOf(bgSim, fullSim)
 
         // Identity Signal
         var idSim = 0f
@@ -644,7 +639,6 @@ class ImageCuratorImpl : ImageCurator {
 
     override fun close() {
         if (faceDetectorDelegate.isInitialized()) runCatching { faceDetector.close() }
-        if (labelerDelegate.isInitialized()) runCatching { labeler.close() }
         if (objectDetectorDelegate.isInitialized()) runCatching { objectDetector.close() }
         runCatching {
             embeddingEngine?.close()
@@ -669,7 +663,7 @@ class ImageCuratorImpl : ImageCurator {
         val den = sqrt(n1) * sqrt(n2); return if (den > 0) dot / den else 0f
     }
 
-    private fun extractSubjectAnalysis(p: MediaPhoto, l: List<ImageLabel>, f: List<Face>, o: List<DetectedObject>, w: Float, h: Float): SubjectAnalysis {
+    private fun extractSubjectAnalysis(f: List<Face>, o: List<DetectedObject>, w: Float, h: Float): SubjectAnalysis {
         if (f.isNotEmpty()) {
             val b = Rect(f.minOf { it.boundingBox.left }, f.minOf { it.boundingBox.top }, f.maxOf { it.boundingBox.right }, f.maxOf { it.boundingBox.bottom })
             val n = normalizeRect(b, w, h); return SubjectAnalysis(SubjectCategory.PEOPLE, b, n, n.width() * n.height(), 0.9f, "People")
@@ -678,24 +672,12 @@ class ImageCuratorImpl : ImageCurator {
         if (obj != null) {
             val n = normalizeRect(obj.boundingBox, w, h); return SubjectAnalysis(SubjectCategory.OBJECTS, obj.boundingBox, n, n.width() * n.height(), 0.7f, obj.labels.firstOrNull()?.text ?: "Object")
         }
-        return SubjectAnalysis(SubjectCategory.SCENERY, null, null, 1f, 0.5f, l.firstOrNull()?.text ?: "Scene")
+        return SubjectAnalysis(SubjectCategory.SCENERY, null, null, 1f, 0.5f, "Scene")
     }
 
-    private suspend fun buildDescription(s: SubjectAnalysis, l: Set<String>, deep: Boolean, nano: GeminiNanoEngine?, bmp: Bitmap): String {
+    private suspend fun buildDescription(s: SubjectAnalysis, deep: Boolean, nano: GeminiNanoEngine?, bmp: Bitmap): String {
         if (deep) nano?.generateDeepDescription(bmp)?.let { return it }
-        return "${s.mainSubjectName} | ${l.filter { !it.startsWith("COLOR_") }.take(6).joinToString(", ")}"
-    }
-
-    private fun extractColorLabels(bitmap: Bitmap, bounds: Rect?): List<String> {
-        val t = bounds ?: Rect(0, 0, bitmap.width, bitmap.height)
-        val colors = mutableMapOf<String, Int>()
-        for (iy in 0 until 5) for (ix in 0 until 5) {
-            val p = bitmap.getPixel((t.left + ix * (t.width()/5)).coerceIn(0, bitmap.width - 1), (t.top + iy * (t.height()/5)).coerceIn(0, bitmap.height - 1))
-            val hsv = FloatArray(3); Color.colorToHSV(p, hsv)
-            val name = when { hsv[2] < 0.15f -> "Black"; hsv[1] < 0.15f -> "Gray"; hsv[0] < 20 || hsv[0] > 340 -> "Red"; hsv[0] < 50 -> "Orange"; hsv[0] < 70 -> "Yellow"; hsv[0] < 160 -> "Green"; hsv[0] < 260 -> "Blue"; else -> "Purple" }
-            colors[name] = (colors[name] ?: 0) + 1
-        }
-        return colors.entries.sortedByDescending { it.value }.take(2).map { "COLOR_${it.key}" }
+        return s.mainSubjectName
     }
 
     private fun getLuminance(p: Int) = (0.299f * ((p shr 16) and 0xFF) + 0.587f * ((p shr 8) and 0xFF) + 0.114f * (p and 0xFF)) / 255f
