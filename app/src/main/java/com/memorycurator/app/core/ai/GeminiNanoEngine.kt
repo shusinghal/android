@@ -13,10 +13,11 @@ data class ContextAssessment(
     val activity: String,
     val moment: String,
     val intentionalMoment: Boolean,
+    val intentionalClosedEyes: Boolean,
     val confidence: Float
 ) {
-    val supportsIntentionalExpression: Boolean
-        get() = intentionalMoment && confidence >= 0.65f
+    val supportsIntentionalClosedEyes: Boolean
+        get() = intentionalClosedEyes && confidence >= 0.75f
 
     fun summary(): String = listOf(scene, primarySubject, activity, moment)
         .filter { it.isNotBlank() }
@@ -58,6 +59,7 @@ class GeminiNanoEngine(private val context: Context) {
                   "activity": "observable activity or unknown",
                   "moment": "what meaningful moment, if any, is being captured",
                   "intentional_moment": true or false,
+                  "intentional_closed_eyes": true or false,
                   "confidence": number from 0.0 to 1.0
                 }
                 Be conservative. Do not infer relationships, identities, emotions, or events
@@ -77,6 +79,7 @@ class GeminiNanoEngine(private val context: Context) {
                 activity = json.optString("activity"),
                 moment = json.optString("moment"),
                 intentionalMoment = json.optBoolean("intentional_moment", false),
+                intentionalClosedEyes = json.optBoolean("intentional_closed_eyes", false),
                 confidence = json.optDouble("confidence", 0.0).toFloat().coerceIn(0f, 1f)
             )
         } catch (e: Exception) {
