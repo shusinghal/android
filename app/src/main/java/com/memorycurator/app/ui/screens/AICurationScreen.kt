@@ -771,7 +771,7 @@ fun AICurationScreenPreview() {
                 override suspend fun getMediaByIds(ids: List<Long>) = error("Not implemented")
                 override fun getMediaByIdsFlow(ids: List<Long>) = kotlinx.coroutines.flow.flowOf(emptyList<com.memorycurator.app.data.local.MediaEntity>())
                 override suspend fun updateMetadata(id: Long, isBest: Boolean, score: Float, reason: String?, dateModified: Long) {}
-                override suspend fun updateFullMetadata(id: Long, isBest: Boolean, score: Float, reason: String?, clusterId: String?, originalFolder: String?, description: String?, faceCount: Int) {}
+                override suspend fun updateFullMetadata(id: Long, isBest: Boolean, score: Float, reason: String?, clusterId: String?, originalFolder: String?, description: String?, faceCount: Int, semanticContextJson: String?) {}
                 override suspend fun resetAiMetadata(ids: List<Long>) {}
                 override suspend fun updateArchiveStatus(id: Long, isArchived: Boolean) {}
                 override suspend fun updateFolder(id: Long, folderName: String?, bucketId: String?) {}
