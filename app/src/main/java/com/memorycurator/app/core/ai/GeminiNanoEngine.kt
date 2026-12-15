@@ -65,7 +65,7 @@ class GeminiNanoEngine(private val context: Context) {
                 Be conservative. Do not infer relationships, identities, emotions, or events
                 that are not visibly supported. Mark intentional_moment true only for a
                 visibly meaningful candid, expressive, action, celebration, performance,
-                ritual, interaction, or other deliberate moment. A technically imperfect
+                ritual, interaction, or other deliberate moment. Set intentional_closed_eyes true only when closed eyes\n                are clearly visible and context strongly indicates they are deliberate (for example, prayer,\n                meditation, or sleep); otherwise keep it false. A technically imperfect
                 image is not automatically a bad photo. Do not assess image sharpness,
                 exposure, or technical quality in this stage.
             """.trimIndent()
