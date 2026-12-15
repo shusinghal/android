@@ -322,8 +322,8 @@ class MediaIndexer(
                                 val isDifferent = entity.aiScore != exifData.aiScore || 
                                                  entity.isBestTake != exifData.isBestTake ||
                                                  entity.rejectionReason != exifData.rejectionReason ||
-                                                 entity.aiDescription != exifData.aiDescription ||
-                                                 entity.semanticContextJson != exifData.semanticContextJson
+                                                 (exifData.aiDescription != null && entity.aiDescription != exifData.aiDescription) ||
+                                                 (exifData.semanticContextJson != null && entity.semanticContextJson != exifData.semanticContextJson)
                                                  
                                 if (isDifferent) {
                                     mediaDao.updateFullMetadata(
@@ -333,9 +333,9 @@ class MediaIndexer(
                                         reason = exifData.rejectionReason,
                                         clusterId = exifData.clusterId,
                                         originalFolder = exifData.originalFolder,
-                                        description = exifData.aiDescription,
+                                        description = exifData.aiDescription ?: entity.aiDescription,
                                         faceCount = exifData.mainFaceCount,
-                            semanticContextJson = exifData.semanticContextJson
+                                        semanticContextJson = exifData.semanticContextJson ?: entity.semanticContextJson
                                     )
                                     true
                                 } else false
