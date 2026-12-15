@@ -14,7 +14,8 @@ data class CurationExifData(
     val clusterId: String?,
     val originalFolder: String? = null,
     val aiDescription: String? = null,
-    val mainFaceCount: Int = 0
+    val mainFaceCount: Int = 0,
+    val semanticContextJson: String? = null
 )
 
 object ExifMetadataManager {
@@ -37,6 +38,7 @@ object ExifMetadataManager {
                 put("originalFolder", metadata.originalFolder ?: JSONObject.NULL)
                 put("aiDescription", metadata.aiDescription ?: JSONObject.NULL)
                 put("mainFaceCount", metadata.mainFaceCount)
+                put("semanticContextJson", metadata.semanticContextJson ?: JSONObject.NULL)
             }.toString()
 
             Log.d(DEBUG_TAG, "Serialized EXIF JSON payload: $json")
@@ -89,7 +91,8 @@ object ExifMetadataManager {
                     clusterId = if (json.isNull("clusterId")) null else json.optString("clusterId"),
                     originalFolder = if (json.isNull("originalFolder")) null else json.optString("originalFolder"),
                     aiDescription = if (json.isNull("aiDescription")) null else json.optString("aiDescription"),
-                    mainFaceCount = json.optInt("mainFaceCount", 0)
+                    mainFaceCount = json.optInt("mainFaceCount", 0),
+                    semanticContextJson = if (json.isNull("semanticContextJson")) null else json.optString("semanticContextJson")
                 )
                 Log.d(DEBUG_TAG, "SUCCESS parsed EXIF CurationExifData: $data")
                 data
