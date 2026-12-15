@@ -95,7 +95,8 @@ class MediaRepositoryImpl(
                         clusterId = entity.clusterId,
                         originalFolder = entity.originalFolderName ?: entity.folderName,
                         aiDescription = entity.aiDescription,
-                        mainFaceCount = entity.mainFaceCount
+                        mainFaceCount = entity.mainFaceCount,
+                        semanticContextJson = entity.semanticContextJson
                     )
                 )
                 if (res != null) {
