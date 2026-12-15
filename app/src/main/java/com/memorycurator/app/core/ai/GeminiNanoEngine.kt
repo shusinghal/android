@@ -141,7 +141,12 @@ class GeminiNanoEngine(private val context: Context) {
                 intentionalMoment = json.optBoolean("intentional_moment", false),
                 intentionalClosedEyes = json.optBoolean("intentional_closed_eyes", false),
                 confidence = json.optDouble("confidence", 0.0).toFloat().coerceIn(0f, 1f),
-                subjectCategory = json.optString("subject_category", "unknown").lowercase(),
+                subjectCategory = when (json.optString("subject_category", "unknown").lowercase()) {
+                    "bird", "mammal", "fish", "reptile", "insect", "wildlife" -> "animal"
+                    "human", "people" -> "person"
+                    "landscape", "nature" -> "scenery"
+                    else -> json.optString("subject_category", "unknown").lowercase()
+                },
                 subjectType = json.optString("subject_type", ""),
                 subjectConfidence = json.optDouble("subject_confidence", json.optDouble("confidence", 0.0)).toFloat().coerceIn(0f, 1f),
                 composition = json.optString("composition", "unknown").lowercase(),
