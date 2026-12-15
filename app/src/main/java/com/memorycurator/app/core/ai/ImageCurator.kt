@@ -101,6 +101,7 @@ internal object SemanticComparisonPolicy {
         val secondCategory = normalize(second.subjectCategory)
         if (firstCategory.isNotBlank() && secondCategory.isNotBlank() &&
             firstCategory != "unknown" && secondCategory != "unknown" &&
+            firstCategory != "multiple" && secondCategory != "multiple" &&
             firstCategory != secondCategory
         ) return false
 
