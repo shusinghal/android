@@ -86,6 +86,80 @@ data class CuratedResult(
     val semanticContextJson: String? = null
 )
 
+internal object SemanticComparisonPolicy {
+    private const val CONFIDENT_SUBJECT = 0.75f
+    private val genericTypes = setOf(
+        "animal", "animals", "wildlife", "bird", "mammal", "fish", "reptile",
+        "insect", "person", "people", "human", "object", "scenery", "multiple", "unknown"
+    )
+
+    fun areSubjectsCompatible(first: ContextAssessment?, second: ContextAssessment?): Boolean {
+        if (first == null || second == null) return true
+        if (first.subjectConfidence < CONFIDENT_SUBJECT || second.subjectConfidence < CONFIDENT_SUBJECT) return true
+
+        val firstCategory = normalize(first.subjectCategory)
+        val secondCategory = normalize(second.subjectCategory)
+        if (firstCategory.isNotBlank() && secondCategory.isNotBlank() &&
+            firstCategory != "unknown" && secondCategory != "unknown" &&
+            firstCategory != secondCategory
+        ) return false
+
+        val firstType = normalize(first.subjectType.ifBlank { first.primarySubject })
+        val secondType = normalize(second.subjectType.ifBlank { second.primarySubject })
+        val firstSpecific = firstType.isNotBlank() && firstType !in genericTypes
+        val secondSpecific = secondType.isNotBlank() && secondType !in genericTypes
+
+        return !(firstSpecific && secondSpecific &&
+            firstType != secondType &&
+            !firstType.contains(secondType) &&
+            !secondType.contains(firstType))
+    }
+
+    fun similarity(first: ContextAssessment, second: ContextAssessment): Float {
+        if (!areSubjectsCompatible(first, second)) return 0f
+
+        val firstType = normalize(first.subjectType.ifBlank { first.primarySubject })
+        val secondType = normalize(second.subjectType.ifBlank { second.primarySubject })
+        val subjectSimilarity = when {
+            firstType.isBlank() || secondType.isBlank() ||
+                firstType == "unknown" || secondType == "unknown" -> 0.5f
+            firstType == secondType -> 1f
+            firstType in genericTypes || secondType in genericTypes -> 0.75f
+            firstType.contains(secondType) || secondType.contains(firstType) -> 0.85f
+            else -> 0.35f
+        }
+
+        val compositionSimilarity = fieldSimilarity(first.composition, second.composition, 0.45f)
+        val environmentSimilarity = fieldSimilarity(first.environment.ifBlank { first.scene }, second.environment.ifBlank { second.scene }, 0.25f)
+        val activitySimilarity = fieldSimilarity(first.activity, second.activity, 0.3f)
+        val momentSimilarity = fieldSimilarity(first.moment, second.moment, 0.3f)
+
+        return (
+            subjectSimilarity * 0.45f +
+                compositionSimilarity * 0.15f +
+                environmentSimilarity * 0.15f +
+                activitySimilarity * 0.15f +
+                momentSimilarity * 0.10f
+            ).coerceIn(0f, 1f)
+    }
+
+    private fun fieldSimilarity(first: String, second: String, mismatchScore: Float): Float {
+        val a = normalize(first)
+        val b = normalize(second)
+        if (a.isBlank() || b.isBlank() || a == "unknown" || b == "unknown") return 0.5f
+        if (a == b) return 1f
+        val aTokens = a.split(' ').filter { it.isNotBlank() }.toSet()
+        val bTokens = b.split(' ').filter { it.isNotBlank() }.toSet()
+        val union = (aTokens union bTokens).size.coerceAtLeast(1)
+        val overlap = (aTokens intersect bTokens).size.toFloat() / union
+        return if (overlap > 0f) 0.5f + overlap * 0.5f else mismatchScore
+    }
+
+    private fun normalize(value: String): String =
+        value.lowercase().replace('_', ' ').replace(Regex("[^a-z0-9 ]"), " ")
+            .trim().replace(Regex("\\s+"), " ")
+}
+
 /**
  * Shared policy for choosing one keeper from a similarity cluster.
  * A keeper must pass both the quality threshold and all existing rejection checks.
@@ -166,7 +240,8 @@ class ImageCuratorImpl : ImageCurator {
         val faceEmbeddings: List<FloatArray>,
         val backgroundSig: FloatArray, // Disentangled Scene Signature
         val fullSig: FloatArray, // Full Image Palette Signature
-        val isPortrait: Boolean
+        val isPortrait: Boolean,
+        val semanticContext: ContextAssessment?
     )
 
     override suspend fun analyzePhotos(
@@ -237,7 +312,10 @@ class ImageCuratorImpl : ImageCurator {
                             faceIdentityEngine?.extractFaceEmbedding(orientedBitmap, c) ?: FloatArray(0) 
                         } else emptyList()
 
-                        metadataCache[photo.id] = PhotoMetadata(allLabels, photo.dateTaken, visualEmb, faceEmbs, backgroundSig, fullSig, mainFaces.isNotEmpty())
+                        metadataCache[photo.id] = PhotoMetadata(
+                            allLabels, photo.dateTaken, visualEmb, faceEmbs,
+                            backgroundSig, fullSig, mainFaces.isNotEmpty(), semanticContext
+                        )
 
                         val aestheticResult = aestheticScorer.calculateAestheticScore(orientedBitmap, mainFaces, labels, clampedBounds, isDeepAnalysis, nimaEngine)
                         val eval = evaluateSubjectAwareQuality(
@@ -357,6 +435,10 @@ class ImageCuratorImpl : ImageCurator {
     }
 
     private fun calculateDisentangledAffinity(m1: PhotoMetadata, m2: PhotoMetadata, timeDiffMs: Long, isDeep: Boolean): Float {
+        // Confidently different subjects must never be merged because of a shared enclosure,
+        // background, color palette, or generic ML Kit labels.
+        if (!SemanticComparisonPolicy.areSubjectsCompatible(m1.semanticContext, m2.semanticContext)) return 0f
+
         val tempWeight = 1.0f
         val bgSim = calculateHistogramIntersection(m1.backgroundSig, m2.backgroundSig)
         val fullSim = calculateHistogramIntersection(m1.fullSig, m2.fullSig)
@@ -378,7 +460,7 @@ class ImageCuratorImpl : ImageCurator {
             }
         }
 
-        return when {
+        val visualAffinity = when {
             // Rule: Same place + same person = SAME CLUSTER
             m1.isPortrait && m2.isPortrait && idSim > 0.78f && sceneSim > 0.45f -> 0.85f * tempWeight
             // Rule: Same person + different place = NEW MOMENT
@@ -388,6 +470,15 @@ class ImageCuratorImpl : ImageCurator {
                 ((visSim * 0.7f) + (sceneSim * 0.3f)) * tempWeight
             }
         }
+
+        val context1 = m1.semanticContext
+        val context2 = m2.semanticContext
+        if (context1 == null || context2 == null) return visualAffinity
+
+        // Structured subject, composition, environment, activity, and moment signals
+        // contribute to affinity only when both photos have Nano assessments.
+        val contextAffinity = SemanticComparisonPolicy.similarity(context1, context2)
+        return (visualAffinity * 0.72f + contextAffinity * 0.28f).coerceIn(0f, 1f)
     }
 
     private fun evaluateSubjectAwareQuality(faces: List<Face>, tech: TechnicalMetrics, aesthetic: Float, intentionalClosedEyes: Boolean): AnalysisEvaluation {
