@@ -16,6 +16,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.foundation.lazy.items
@@ -32,6 +34,7 @@ import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Print
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Wallpaper
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -82,6 +85,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
+import org.json.JSONObject
 import kotlin.math.absoluteValue
 
 /**
@@ -210,6 +214,7 @@ fun CurationViewerScreen(
     val currentMainItem = results.getOrNull(mainPagerState.currentPage)
     var focusedClusterPhoto by remember { mutableStateOf<CuratedResult?>(null) }
     var isZoomed by remember { mutableStateOf(false) }
+    var showSemanticDetails by remember { mutableStateOf(false) }
 
     val activeItem = focusedClusterPhoto ?: currentMainItem
     val actualIsBestTake = activeItem?.isBestTake ?: false
@@ -284,10 +289,16 @@ fun CurationViewerScreen(
         swipeState.reset()
         focusedClusterPhoto = null
         isZoomed = false
+        showSemanticDetails = false
+    }
+
+    LaunchedEffect(activeItem?.photo?.id) {
+        showSemanticDetails = false
     }
 
     BackHandler {
         when {
+            showSemanticDetails -> showSemanticDetails = false
             isZoomed -> isZoomed = false
             focusedClusterPhoto != null -> focusedClusterPhoto = null
             swipeState.isLifted -> swipeState.reset()
@@ -617,7 +628,7 @@ fun CurationViewerScreen(
             }
 
             // LAYER 5: Bottom Cluster Thumbnails Strip (Positioned ABOVE action bar)
-            if (clusterMembers.size > 1 && !swipeState.isLifted && !isZoomed) {
+            if (clusterMembers.size > 1 && !swipeState.isLifted && !isZoomed && !showSemanticDetails) {
                 Box(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
@@ -761,6 +772,14 @@ fun CurationViewerScreen(
                                     activeItem?.let { navigator.print(context, it.photo) }
                                 }
                             )
+                            DropdownMenuItem(
+                                text = { Text("Details", color = Color.White) },
+                                leadingIcon = { Icon(Icons.Default.Info, null, tint = Color.White) },
+                                onClick = {
+                                    showMenu = false
+                                    showSemanticDetails = true
+                                }
+                            )
                             HorizontalDivider(color = Color.White.copy(alpha = 0.1f))
                             DropdownMenuItem(
                                 text = { Text("Delete", color = MaterialTheme.colorScheme.error) },
@@ -775,8 +794,24 @@ fun CurationViewerScreen(
                 }
             }
 
+            // Semantic assessment review remains on the enlarged-photo page.
+            if (showSemanticDetails && !swipeState.isLifted && !isZoomed) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+                    activeItem?.let { item ->
+                        SemanticDetailsPanel(
+                            result = item,
+                            onClose = { showSemanticDetails = false },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 12.dp)
+                                .navigationBarsPadding()
+                        )
+                    }
+                }
+            }
+
             // LAYER 7: Compact Lower Bottom Action Bar (Favorite, Share, Edit, Delete)
-            if (!swipeState.isLifted && !isZoomed) {
+            if (!swipeState.isLifted && !isZoomed && !showSemanticDetails) {
                 Surface(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
@@ -864,6 +899,112 @@ fun CurationViewerScreen(
             // Score and Reason moved to Header (Layer 6)
 
         }
+    }
+}
+
+@Composable
+private fun SemanticDetailsPanel(
+    result: CuratedResult,
+    onClose: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val semanticJson = remember(result.semanticContextJson) {
+        result.semanticContextJson?.let { raw ->
+            runCatching { JSONObject(raw) }.getOrNull()
+        }
+    }
+    val paragraph = result.aiDescription.ifBlank {
+        semanticJson?.optString("paragraph", "").orEmpty()
+    }
+
+    Surface(
+        modifier = modifier.heightIn(max = 340.dp),
+        color = Color(0xF21D1D1F),
+        shape = RoundedCornerShape(18.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.18f)),
+        tonalElevation = 8.dp
+    ) {
+        Column(
+            modifier = Modifier
+                .padding(horizontal = 16.dp, vertical = 12.dp)
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Photo details",
+                    color = Color.White,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f)
+                )
+                IconButton(onClick = onClose, modifier = Modifier.size(32.dp)) {
+                    Icon(Icons.Default.Close, contentDescription = "Close details", tint = Color.White)
+                }
+            }
+
+            if (paragraph.isNotBlank()) {
+                Text(
+                    text = paragraph,
+                    color = Color.White,
+                    fontSize = 13.sp,
+                    lineHeight = 18.sp
+                )
+            } else {
+                Text(
+                    text = "No saved semantic assessment. Run Deep Analysis to generate subject, composition, and context details.",
+                    color = Color.White.copy(alpha = 0.72f),
+                    fontSize = 13.sp,
+                    lineHeight = 18.sp
+                )
+            }
+
+            if (semanticJson != null) {
+                HorizontalDivider(color = Color.White.copy(alpha = 0.14f))
+                SemanticDetailRow("Primary subject", semanticJson.optString("primary_subject"))
+                SemanticDetailRow("Category", semanticJson.optString("subject_category"))
+                SemanticDetailRow("Specific type", semanticJson.optString("subject_type"))
+                SemanticDetailRow("Subject confidence", semanticJson.optDouble("subject_confidence", 0.0).let { "${(it * 100).toInt()}%" })
+                SemanticDetailRow("Composition", semanticJson.optString("composition"))
+                SemanticDetailRow("Framing", semanticJson.optString("framing"))
+                SemanticDetailRow("Subject count", semanticJson.optInt("subject_count", 0).takeIf { it > 0 }?.toString().orEmpty())
+                SemanticDetailRow("Position", semanticJson.optString("subject_position"))
+                SemanticDetailRow("Environment", semanticJson.optString("environment"))
+                SemanticDetailRow("Activity", semanticJson.optString("activity"))
+                SemanticDetailRow("Moment", semanticJson.optString("moment"))
+                SemanticDetailRow("Assessment confidence", semanticJson.optDouble("confidence", 0.0).let { "${(it * 100).toInt()}%" })
+            }
+        }
+    }
+}
+
+@Composable
+private fun SemanticDetailRow(label: String, rawValue: String) {
+    val value = rawValue.takeIf {
+        it.isNotBlank() && !it.equals("unknown", ignoreCase = true) && it != "null"
+    } ?: return
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.Top
+    ) {
+        Text(
+            text = label,
+            color = Color.White.copy(alpha = 0.62f),
+            fontSize = 12.sp,
+            modifier = Modifier.weight(0.9f)
+        )
+        Text(
+            text = value.replace('_', ' '),
+            color = Color.White,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Medium,
+            textAlign = TextAlign.End,
+            modifier = Modifier.weight(1.1f)
+        )
     }
 }
 
