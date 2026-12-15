@@ -962,6 +962,15 @@ private fun SemanticDetailsPanel(
                 )
             }
 
+            if (semanticJson == null) {
+                Text(
+                    text = "Structured semantic fields are not available for this photo. Enable Deep Analysis and analyze it again to generate them.",
+                    color = Color.White.copy(alpha = 0.62f),
+                    fontSize = 12.sp,
+                    lineHeight = 17.sp
+                )
+            }
+
             if (semanticJson != null) {
                 HorizontalDivider(color = Color.White.copy(alpha = 0.14f))
                 SemanticDetailRow("Primary subject", semanticJson.optString("primary_subject"))
@@ -975,6 +984,8 @@ private fun SemanticDetailsPanel(
                 SemanticDetailRow("Environment", semanticJson.optString("environment"))
                 SemanticDetailRow("Activity", semanticJson.optString("activity"))
                 SemanticDetailRow("Moment", semanticJson.optString("moment"))
+                SemanticDetailRow("Intentional moment", if (semanticJson.optBoolean("intentional_moment", false)) "Yes" else "No")
+                SemanticDetailRow("Intentional closed eyes", if (semanticJson.optBoolean("intentional_closed_eyes", false)) "Yes" else "No")
                 SemanticDetailRow("Assessment confidence", semanticJson.optDouble("confidence", 0.0).let { "${(it * 100).toInt()}%" })
             }
         }
