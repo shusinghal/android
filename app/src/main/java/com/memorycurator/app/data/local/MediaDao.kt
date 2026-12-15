@@ -66,7 +66,7 @@ interface MediaDao {
     suspend fun updateMetadata(id: Long, isBest: Boolean, score: Float, reason: String?, dateModified: Long)
 
     @Query("UPDATE media SET isBestTake = :isBest, aiScore = :score, rejectionReason = :reason, clusterId = :clusterId, originalFolderName = :originalFolder, aiDescription = :description, semanticContextJson = :semanticContextJson, mainFaceCount = :faceCount WHERE id = :id AND isManuallyModified = 0")
-    suspend fun updateFullMetadata(id: Long, isBest: Boolean, score: Float, reason: String?, clusterId: String?, originalFolder: String?, description: String?, faceCount: Int, semanticContextJson: String? = null)
+    suspend fun updateFullMetadata(id: Long, isBest: Boolean, score: Float, reason: String?, clusterId: String?, originalFolder: String?, description: String?, faceCount: Int, semanticContextJson: String?)
 
     @Query("UPDATE media SET aiScore = -1, isBestTake = 0, rejectionReason = NULL, clusterId = NULL, aiDescription = NULL, semanticContextJson = NULL, mainFaceCount = 0, isManuallyModified = 0 WHERE id IN (:ids)")
     suspend fun resetAiMetadata(ids: List<Long>)
