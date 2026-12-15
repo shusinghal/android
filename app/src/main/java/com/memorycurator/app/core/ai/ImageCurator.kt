@@ -243,7 +243,7 @@ class ImageCuratorImpl : ImageCurator {
                             mainFaces,
                             tech,
                             aestheticResult.overallScore,
-                            aestheticResult.isIntentionalClosedEyes || semanticContext?.supportsIntentionalExpression == true
+                            aestheticResult.isIntentionalClosedEyes || semanticContext?.supportsIntentionalClosedEyes == true
                         )
 
                         val result = CuratedResult(
