@@ -297,8 +297,7 @@ fun CurationViewerScreen(
     }
 
     BackHandler {
-        when {
-            showSemanticDetails -> showSemanticDetails = false
+        when {            showSemanticDetails -> showSemanticDetails = false
             isZoomed -> isZoomed = false
             focusedClusterPhoto != null -> focusedClusterPhoto = null
             swipeState.isLifted -> swipeState.reset()
@@ -597,7 +596,6 @@ fun CurationViewerScreen(
                                         fontWeight = FontWeight.Bold,
                                         modifier = Modifier.weight(1f)
                                     )
-
                                     val hintText = if (clusterItem.isBestTake) "Swipe up to remove" else "Swipe up to include"
                                     Text(
                                         text = hintText,
@@ -697,6 +695,7 @@ fun CurationViewerScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .statusBarsPadding()
                         .padding(horizontal = 16.dp, vertical = 8.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
@@ -897,7 +896,6 @@ fun CurationViewerScreen(
 
             // LAYER 7: Floating Badges (Always on Top) - REMOVED TO PREVENT COLLISION
             // Score and Reason moved to Header (Layer 6)
-
         }
     }
 }
