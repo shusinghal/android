@@ -65,7 +65,9 @@
             </intent-filter>
         </activity>
 
-        <!-- Fix: Automatically download ML Kit models on app install -->
+        <!-- ML Kit Vision model delivery. Gemini Nano is accessed through the
+             genai-prompt Gradle dependency and Android AICore at runtime; the
+             Prompt API does not define a separate Gemini Nano manifest entry. -->
         <meta-data
             android:name="com.google.mlkit.vision.DEPENDENCIES"
             android:value="face,label,ocr,ica,barcode,object" />
