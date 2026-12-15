@@ -208,6 +208,15 @@ class ImageCuratorImpl : ImageCurator {
                         }.sortedByDescending { it.boundingBox.width() }.take(4)
 
                         val subject = extractSubjectAnalysis(photo, labels, mainFaces, detectedObjects, imgW.toFloat(), imgH.toFloat())
+
+                        // Stage A/B: establish scene and subject context before technical scoring.
+                        // Gemini Nano is optional and on-device; unsupported devices fall back to
+                        // the ML Kit labels, object detections, and face observations above.
+                        val semanticContext = if (isDeepAnalysis) {
+                            nanoEngine?.analyzeContext(orientedBitmap)
+                        } else null
+
+                        // Stage C: technical metrics are evaluated only after context extraction.
                         val tech = calculateTechnicalMetrics(orientedBitmap, subject)
                         
                         val clampedBounds = subject.bounds?.let { 
@@ -230,14 +239,20 @@ class ImageCuratorImpl : ImageCurator {
                         metadataCache[photo.id] = PhotoMetadata(allLabels, photo.dateTaken, visualEmb, faceEmbs, backgroundSig, fullSig, mainFaces.isNotEmpty())
 
                         val aestheticResult = aestheticScorer.calculateAestheticScore(orientedBitmap, mainFaces, labels, clampedBounds, isDeepAnalysis, nimaEngine)
-                        val eval = evaluateSubjectAwareQuality(mainFaces, tech, aestheticResult.overallScore, aestheticResult.isIntentionalClosedEyes)
+                        val eval = evaluateSubjectAwareQuality(
+                            mainFaces,
+                            tech,
+                            aestheticResult.overallScore,
+                            aestheticResult.isIntentionalClosedEyes || semanticContext?.supportsIntentionalExpression == true
+                        )
 
                         val result = CuratedResult(
                             photo = photo, score = eval.score,
                             // Best Take is assigned only after similarity clustering.
                             isBestTake = false,
                             rejectionReason = if (eval.score < KEEPER_SCORE_THRESHOLD && eval.reason == RejectionReason.NONE) RejectionReason.LOW_QUALITY else eval.reason,
-                            aiDescription = buildDescription(subject, allLabels, isDeepAnalysis, nanoEngine, orientedBitmap),
+                            aiDescription = semanticContext?.summary()?.takeIf { it.isNotBlank() }
+                                ?: buildDescription(subject, allLabels, isDeepAnalysis, nanoEngine, orientedBitmap),
                             breakdown = eval.breakdown, mainFaceCount = mainFaces.size
                         )
                         onResult(result); result
