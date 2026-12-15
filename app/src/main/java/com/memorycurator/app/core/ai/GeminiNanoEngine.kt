@@ -5,6 +5,24 @@ import android.graphics.Bitmap
 import com.google.mlkit.genai.common.FeatureStatus
 import com.google.mlkit.genai.prompt.*
 import kotlinx.coroutines.tasks.await
+import org.json.JSONObject
+
+data class ContextAssessment(
+    val scene: String,
+    val primarySubject: String,
+    val activity: String,
+    val moment: String,
+    val intentionalMoment: Boolean,
+    val confidence: Float
+) {
+    val supportsIntentionalExpression: Boolean
+        get() = intentionalMoment && confidence >= 0.65f
+
+    fun summary(): String = listOf(scene, primarySubject, activity, moment)
+        .filter { it.isNotBlank() }
+        .distinct()
+        .joinToString(" | ")
+}
 
 /**
  * Point 3: Gemini Nano for Deep Semantic Description (VQA)
@@ -22,6 +40,50 @@ class GeminiNanoEngine(private val context: Context) {
     }
     
     private val client: GenerativeModel? by clientDelegate
+
+    /**
+     * Stage A: understand the scene and likely moment before technical scoring.
+     * A failed or unavailable on-device model returns null; callers must then
+     * continue with deterministic ML Kit signals without inventing context.
+     */
+    suspend fun analyzeContext(bitmap: Bitmap): ContextAssessment? {
+        val generativeClient = client ?: return null
+        return try {
+            if (generativeClient.checkStatus() != FeatureStatus.AVAILABLE) return null
+            val prompt = """
+                Analyze this photo for a personal photo gallery. Return ONLY valid JSON:
+                {
+                  "scene": "short scene description",
+                  "primary_subject": "main person, animal, object, or scenery",
+                  "activity": "observable activity or unknown",
+                  "moment": "what meaningful moment, if any, is being captured",
+                  "intentional_moment": true or false,
+                  "confidence": number from 0.0 to 1.0
+                }
+                Be conservative. Do not infer relationships, identities, emotions, or events
+                that are not visibly supported. Mark intentional_moment true only for a
+                visibly meaningful candid, expressive, action, celebration, performance,
+                ritual, interaction, or other deliberate moment. A technically imperfect
+                image is not automatically a bad photo. Do not assess image sharpness,
+                exposure, or technical quality in this stage.
+            """.trimIndent()
+            val request = GenerateContentRequest.builder(ImagePart(bitmap), TextPart(prompt)).build()
+            val raw = generativeClient.generateContent(request).candidates.firstOrNull()?.text ?: return null
+            val jsonText = raw.substringAfter("{", "").let { "{" + it.substringBeforeLast("}", "") + "}" }
+            val json = JSONObject(jsonText)
+            ContextAssessment(
+                scene = json.optString("scene"),
+                primarySubject = json.optString("primary_subject"),
+                activity = json.optString("activity"),
+                moment = json.optString("moment"),
+                intentionalMoment = json.optBoolean("intentional_moment", false),
+                confidence = json.optDouble("confidence", 0.0).toFloat().coerceIn(0f, 1f)
+            )
+        } catch (e: Exception) {
+            android.util.Log.w("GeminiNano", "Context analysis unavailable: ${e.message}")
+            null
+        }
+    }
 
     suspend fun generateDeepDescription(bitmap: Bitmap): String? {
         val generativeClient = client ?: return null
