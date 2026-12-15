@@ -15,8 +15,9 @@ class ContextAssessmentTest {
                 activity = "Dancing",
                 moment = "Candid dance",
                 intentionalMoment = true,
-                confidence = 0.65f
-            ).supportsIntentionalExpression
+                intentionalClosedEyes = true,
+                confidence = 0.75f
+            ).supportsIntentionalClosedEyes
         )
         assertFalse(
             ContextAssessment(
@@ -25,7 +26,8 @@ class ContextAssessmentTest {
                 activity = "Dancing",
                 moment = "Candid dance",
                 intentionalMoment = true,
-                confidence = 0.64f
+                intentionalClosedEyes = true,
+                confidence = 0.74f
             ).supportsIntentionalExpression
         )
     }
@@ -39,6 +41,7 @@ class ContextAssessmentTest {
                 activity = "Standing",
                 moment = "Unknown",
                 intentionalMoment = false,
+                intentionalClosedEyes = false,
                 confidence = 0.99f
             ).supportsIntentionalExpression
         )
