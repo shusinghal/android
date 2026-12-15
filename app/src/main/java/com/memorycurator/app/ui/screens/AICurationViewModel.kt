@@ -108,6 +108,7 @@ class AICurationViewModel(
                                 }.getOrDefault(RejectionReason.NONE),
                                 clusterId = entity.clusterId,
                                 aiDescription = entity.aiDescription ?: "",
+                                semanticContextJson = entity.semanticContextJson,
                                 mainFaceCount = entity.mainFaceCount
                             )
                         } else null
@@ -221,6 +222,7 @@ class AICurationViewModel(
                             }.getOrDefault(RejectionReason.NONE),
                             clusterId = entity.clusterId,
                             aiDescription = entity.aiDescription ?: "",
+                                semanticContextJson = entity.semanticContextJson,
                             mainFaceCount = entity.mainFaceCount
                         )
                     } else null
@@ -266,7 +268,8 @@ class AICurationViewModel(
                                 rejectionReason = aiResult.rejectionReason.name,
                                 clusterId = aiResult.clusterId,
                                 aiDescription = aiResult.aiDescription,
-                                mainFaceCount = aiResult.mainFaceCount
+                                mainFaceCount = aiResult.mainFaceCount,
+                                semanticContextJson = aiResult.semanticContextJson
                             )
                         } else {
                             entity
