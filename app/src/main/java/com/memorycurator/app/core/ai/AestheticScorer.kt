@@ -9,10 +9,7 @@ import kotlin.math.sqrt
 
 class AestheticScorer {
 
-    data class AestheticResult(
-        val overallScore: Float,
-        val isIntentionalClosedEyes: Boolean = false
-    )
+    data class AestheticResult(val overallScore: Float)
 
     /**
      * Scores an image based on color harmony, contrast, and brightness distribution.
