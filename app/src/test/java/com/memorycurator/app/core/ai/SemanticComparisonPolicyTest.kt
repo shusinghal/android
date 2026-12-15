@@ -49,6 +49,13 @@ class SemanticComparisonPolicyTest {
     }
 
     @Test
+    fun specificPrimarySubjectIsUsedWhenNanoSubjectTypeIsGeneric() {
+        val blackBear = context("black bear").copy(subjectType = "animal")
+        val parrot = context("parrot").copy(subjectType = "animal")
+        assertFalse(SemanticComparisonPolicy.areSubjectsCompatible(blackBear, parrot))
+    }
+
+    @Test
     fun uncertainSubjectDoesNotCreateAHardClusteringBarrier() {
         assertTrue(
             SemanticComparisonPolicy.areSubjectsCompatible(
