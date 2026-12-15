@@ -173,7 +173,8 @@ class MediaIndexer(
                             clusterId = exifData.clusterId,
                             originalFolder = exifData.originalFolder,
                             description = exifData.aiDescription,
-                            faceCount = exifData.mainFaceCount
+                            faceCount = exifData.mainFaceCount,
+                            semanticContextJson = exifData.semanticContextJson
                         )
                         restoredCount++
                     }
@@ -320,7 +321,9 @@ class MediaIndexer(
                             if (exifData != null) {
                                 val isDifferent = entity.aiScore != exifData.aiScore || 
                                                  entity.isBestTake != exifData.isBestTake ||
-                                                 entity.rejectionReason != exifData.rejectionReason
+                                                 entity.rejectionReason != exifData.rejectionReason ||
+                                                 entity.aiDescription != exifData.aiDescription ||
+                                                 entity.semanticContextJson != exifData.semanticContextJson
                                                  
                                 if (isDifferent) {
                                     mediaDao.updateFullMetadata(
@@ -331,7 +334,8 @@ class MediaIndexer(
                                         clusterId = exifData.clusterId,
                                         originalFolder = exifData.originalFolder,
                                         description = exifData.aiDescription,
-                                        faceCount = exifData.mainFaceCount
+                                        faceCount = exifData.mainFaceCount,
+                            semanticContextJson = exifData.semanticContextJson
                                     )
                                     true
                                 } else false
