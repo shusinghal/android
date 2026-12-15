@@ -231,7 +231,7 @@ class ImageCuratorImpl : ImageCurator {
         .setClassificationMode(FaceDetectorOptions.CLASSIFICATION_MODE_ALL).build()) }
     private val faceDetector by faceDetectorDelegate
     private val objectDetectorDelegate = lazy { ObjectDetection.getClient(ObjectDetectorOptions.Builder()
-        .setDetectorMode(ObjectDetectorOptions.SINGLE_IMAGE_MODE).enableMultipleObjects().enableClassification().build()) }
+        .setDetectorMode(ObjectDetectorOptions.SINGLE_IMAGE_MODE).enableMultipleObjects().build()) }
     private val objectDetector by objectDetectorDelegate
 
     private val aestheticScorer = AestheticScorer()
@@ -258,11 +258,12 @@ class ImageCuratorImpl : ImageCurator {
         onResult: (CuratedResult) -> Unit
     ): List<CuratedResult> = withContext(Dispatchers.Default) {
 
-        if (isDeepAnalysis) {
-            engineInitMutex.withLock {
+        engineInitMutex.withLock {
+            // Nano provides semantic subject, composition, and scene context in every analysis.
+            if (nanoEngine == null) nanoEngine = GeminiNanoEngine(context)
+            if (isDeepAnalysis) {
                 if (embeddingEngine == null) embeddingEngine = EmbeddingEngine(context)
                 if (nimaEngine == null) nimaEngine = NIMAEngine(context)
-                if (nanoEngine == null) nanoEngine = GeminiNanoEngine(context)
                 if (faceIdentityEngine == null) faceIdentityEngine = FaceIdentityEngine(context)
             }
         }
@@ -293,9 +294,7 @@ class ImageCuratorImpl : ImageCurator {
                         // Stage A/B: establish scene and subject context before technical scoring.
                         // Gemini Nano is the semantic source; face/object geometry remains available
                         // for expression and subject-region measurements when Nano is unavailable.
-                        val semanticContext = if (isDeepAnalysis) {
-                            nanoEngine?.analyzeContext(orientedBitmap)
-                        } else null
+                        val semanticContext = nanoEngine?.analyzeContext(orientedBitmap)
 
                         // Stage C: technical metrics are evaluated only after context extraction.
                         val tech = calculateTechnicalMetrics(orientedBitmap, subject)
@@ -438,7 +437,7 @@ class ImageCuratorImpl : ImageCurator {
 
     private fun calculateDisentangledAffinity(m1: PhotoMetadata, m2: PhotoMetadata, timeDiffMs: Long, isDeep: Boolean): Float {
         // Confidently different subjects must never be merged because of a shared enclosure,
-        // background, color palette, or generic ML Kit labels.
+        // background, or color palette.
         if (!SemanticComparisonPolicy.areSubjectsCompatible(m1.semanticContext, m2.semanticContext)) return 0f
 
         val tempWeight = 1.0f
@@ -670,7 +669,7 @@ class ImageCuratorImpl : ImageCurator {
         }
         val obj = o.maxByOrNull { it.boundingBox.width() }
         if (obj != null) {
-            val n = normalizeRect(obj.boundingBox, w, h); return SubjectAnalysis(SubjectCategory.OBJECTS, obj.boundingBox, n, n.width() * n.height(), 0.7f, obj.labels.firstOrNull()?.text ?: "Object")
+            val n = normalizeRect(obj.boundingBox, w, h); return SubjectAnalysis(SubjectCategory.OBJECTS, obj.boundingBox, n, n.width() * n.height(), 0.7f, "Object")
         }
         return SubjectAnalysis(SubjectCategory.SCENERY, null, null, 1f, 0.5f, "Scene")
     }
