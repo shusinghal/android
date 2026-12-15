@@ -49,6 +49,7 @@ import com.memorycurator.app.core.ai.RejectionReason
 import com.memorycurator.app.data.media.MediaIndexer
 import com.memorycurator.app.data.media.MediaPhoto
 import com.memorycurator.app.data.media.MediaRepository
+import com.memorycurator.app.ui.theme.AppTheme
 import com.memorycurator.app.ui.theme.MemoryCuratorTheme
 import com.memorycurator.app.ui.navigation.LocalMediaNavigator
 
@@ -297,8 +298,7 @@ fun CurationResultsGrid(
                     showAiLogic = showAiLogic,
                     onToggleBestTake = onToggleBestTake,
                     onClick = { onPhotoClick(index, true) },
-                    onLongClick = { onPhotoLongClick(result) },
-                    isSelected = selectedIds.contains(result.photo.id),
+                    onLongClick = { onPhotoLongClick(result) },                    isSelected = selectedIds.contains(result.photo.id),
                     isSelectionMode = isSelectionMode
                 )
             }
@@ -597,8 +597,7 @@ fun CurationHeader(
                             text = { Text("Edit", color = MaterialTheme.colorScheme.onSurface) },
                             leadingIcon = { Icon(Icons.Default.Edit, null, tint = MaterialTheme.colorScheme.onSurface) },
                             onClick = {
-                                showMenu = false
-                                try {
+                                showMenu = false                                try {
                                     val photo = selectedPhotos.firstOrNull()?.photo
                                     if (photo != null) {
                                         val intent = navigator.getEditIntent(context, photo)
@@ -676,8 +675,6 @@ fun CurationHeader(
 
 @Composable
 fun AnalysisProgressView(progress: CurationProgress) {
-    val colors = MaterialTheme.colorScheme
-
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -689,19 +686,19 @@ fun AnalysisProgressView(progress: CurationProgress) {
                     .fillMaxWidth()
                     .height(8.dp)
                     .clip(CircleShape),
-                color = colors.primary,
-                trackColor = colors.surfaceVariant
+                color = AppTheme.Colors.TextPrimary,
+                trackColor = AppTheme.Colors.TextPrimary.copy(alpha = 0.15f)
             )
             Spacer(modifier = Modifier.height(16.dp))
             Text(
                 "Analyzing ${progress.current} of ${progress.total} photos",
-                color = colors.onSurface,
+                color = AppTheme.Colors.TextPrimary,
                 fontSize = 16.sp,
                 fontWeight = FontWeight.Medium
             )
             Text(
                 "Detecting faces, smiles, and duplicates...",
-                color = colors.onSurfaceVariant,
+                color = AppTheme.Colors.TextSecondary,
                 fontSize = 12.sp,
                 modifier = Modifier.padding(top = 4.dp)
             )
@@ -808,4 +805,3 @@ fun AnalysisProgressPreview() {
         AnalysisProgressView(CurationProgress(5, 10, 0.5f))
     }
 }
-
