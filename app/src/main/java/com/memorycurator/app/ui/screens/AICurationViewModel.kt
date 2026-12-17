@@ -199,7 +199,7 @@ class AICurationViewModel(
         }
     }
 
-    fun filterBestTakes(context: Context, photos: List<MediaPhoto>) {
+    fun filterBestTakes(context: Context, photos: List<MediaPhoto>, forceReAnalysis: Boolean = false) {
         viewModelScope.launch {
             _isAnalyzing.value = true
             try {
@@ -222,20 +222,23 @@ class AICurationViewModel(
                             }.getOrDefault(RejectionReason.NONE),
                             clusterId = entity.clusterId,
                             aiDescription = entity.aiDescription ?: "",
-                                semanticContextJson = entity.semanticContextJson,
+                            semanticContextJson = entity.semanticContextJson,
                             mainFaceCount = entity.mainFaceCount
                         )
                     } else null
                 }
 
-                val needsAi = savedEntities.size < photos.size || savedEntities.any { it.aiScore == -1f }
+                val isDeep = UserPreferences(context).isDeepAnalysisEnabled
+                val needsAi = forceReAnalysis ||
+                              savedEntities.size < photos.size ||
+                              savedEntities.any { it.aiScore == -1f } ||
+                              (isDeep && savedEntities.any { it.semanticContextJson == null })
 
                 if (!needsAi) {
                     return@launch // finally block resets _isAnalyzing
                 }
 
                 // 2. Run AI Analysis with real-time updates (images only)
-                val isDeep = UserPreferences(context).isDeepAnalysisEnabled
                 val photosToAnalyze = photos.filter { !it.isVideo }
                 val fullAnalysis = withContext(Dispatchers.Default) {
                     imageCurator.analyzePhotos(

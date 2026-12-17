@@ -911,12 +911,18 @@ private fun SemanticDetailsPanel(
             runCatching { JSONObject(raw) }.getOrNull()
         }
     }
-    val paragraph = result.aiDescription.ifBlank {
-        semanticJson?.optString("paragraph", "").orEmpty()
+    val nanoParagraph = semanticJson?.optString("paragraph", "")?.trim().orEmpty()
+    val displayText = when {
+        nanoParagraph.isNotBlank() -> nanoParagraph
+        result.aiDescription.isNotBlank() && 
+            !result.aiDescription.equals("People", ignoreCase = true) && 
+            !result.aiDescription.equals("Scene", ignoreCase = true) && 
+            !result.aiDescription.equals("Object", ignoreCase = true) -> result.aiDescription
+        else -> "Not reviewed yet."
     }
 
     Surface(
-        modifier = modifier.heightIn(max = 340.dp),
+        modifier = modifier.heightIn(max = 240.dp),
         color = Color(0xF21D1D1F),
         shape = RoundedCornerShape(18.dp),
         border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.18f)),
@@ -924,9 +930,9 @@ private fun SemanticDetailsPanel(
     ) {
         Column(
             modifier = Modifier
-                .padding(horizontal = 16.dp, vertical = 12.dp)
+                .padding(horizontal = 16.dp, vertical = 14.dp)
                 .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -944,48 +950,13 @@ private fun SemanticDetailsPanel(
                 }
             }
 
-            if (paragraph.isNotBlank()) {
-                Text(
-                    text = paragraph,
-                    color = Color.White,
-                    fontSize = 13.sp,
-                    lineHeight = 18.sp
-                )
-            } else {
-                Text(
-                    text = "No saved semantic assessment. Run Deep Analysis to generate subject, composition, and context details.",
-                    color = Color.White.copy(alpha = 0.72f),
-                    fontSize = 13.sp,
-                    lineHeight = 18.sp
-                )
-            }
-
-            if (semanticJson == null) {
-                Text(
-                    text = "Structured semantic fields are not available for this photo. Enable Deep Analysis and analyze it again to generate them.",
-                    color = Color.White.copy(alpha = 0.62f),
-                    fontSize = 12.sp,
-                    lineHeight = 17.sp
-                )
-            }
-
-            if (semanticJson != null) {
-                HorizontalDivider(color = Color.White.copy(alpha = 0.14f))
-                SemanticDetailRow("Primary subject", semanticJson.optString("primary_subject"))
-                SemanticDetailRow("Category", semanticJson.optString("subject_category"))
-                SemanticDetailRow("Specific type", semanticJson.optString("subject_type"))
-                SemanticDetailRow("Subject confidence", semanticJson.optDouble("subject_confidence", 0.0).let { "${(it * 100).toInt()}%" })
-                SemanticDetailRow("Composition", semanticJson.optString("composition"))
-                SemanticDetailRow("Framing", semanticJson.optString("framing"))
-                SemanticDetailRow("Subject count", semanticJson.optInt("subject_count", 0).takeIf { it > 0 }?.toString().orEmpty())
-                SemanticDetailRow("Position", semanticJson.optString("subject_position"))
-                SemanticDetailRow("Environment", semanticJson.optString("environment"))
-                SemanticDetailRow("Activity", semanticJson.optString("activity"))
-                SemanticDetailRow("Moment", semanticJson.optString("moment"))
-                SemanticDetailRow("Intentional moment", if (semanticJson.optBoolean("intentional_moment", false)) "Yes" else "No")
-                SemanticDetailRow("Intentional closed eyes", if (semanticJson.optBoolean("intentional_closed_eyes", false)) "Yes" else "No")
-                SemanticDetailRow("Assessment confidence", semanticJson.optDouble("confidence", 0.0).let { "${(it * 100).toInt()}%" })
-            }
+            Text(
+                text = displayText,
+                color = Color.White,
+                fontSize = 14.sp,
+                lineHeight = 20.sp,
+                fontWeight = FontWeight.Medium
+            )
         }
     }
 }

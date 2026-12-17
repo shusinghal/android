@@ -597,7 +597,8 @@ fun CurationHeader(
                             text = { Text("Edit", color = MaterialTheme.colorScheme.onSurface) },
                             leadingIcon = { Icon(Icons.Default.Edit, null, tint = MaterialTheme.colorScheme.onSurface) },
                             onClick = {
-                                showMenu = false                                try {
+                                showMenu = false
+                                try {
                                     val photo = selectedPhotos.firstOrNull()?.photo
                                     if (photo != null) {
                                         val intent = navigator.getEditIntent(context, photo)
